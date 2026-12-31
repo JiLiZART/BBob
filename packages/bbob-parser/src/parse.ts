@@ -1,6 +1,6 @@
-import type { NodeContent, ParseOptions, TagNodeTree } from "@bbob/types";
+import type { NodeContent, ParseOptions } from "@bbob/types";
 
-import { CLOSE_BRAKET, isTagNode, OPEN_BRAKET, TagNode, } from "@bbob/plugin-helper";
+import { CLOSE_BRAKET, OPEN_BRAKET, TagNode, } from "@bbob/plugin-helper";
 
 import { createLexer } from "./lexer.js";
 
@@ -14,9 +14,13 @@ function parse(input: string, opts: ParseOptions = {}) {
   const options = opts;
   const openTag = options.openTag || OPEN_BRAKET;
   const closeTag = options.closeTag || CLOSE_BRAKET;
-  const onlyAllowTags = (options.onlyAllowTags || [])
-    .filter(Boolean)
-    .map((tag) => tag.toLowerCase());
+  // A Set keeps the per-tag allow check O(1) however long the allow list is.
+  const onlyAllowTags = new Set(
+    (options.onlyAllowTags || [])
+      .filter(Boolean)
+      .map((tag) => tag.toLowerCase()),
+  );
+  const hasAllowList = onlyAllowTags.size > 0;
   const caseFreeTags = options.caseFreeTags || false;
   // Shared, never mutated by the callees: avoids allocating a fresh options
   // object on every toString()/toTagStart()/toTagEnd() call.
@@ -34,7 +38,14 @@ function parse(input: string, opts: ParseOptions = {}) {
    * Temp buffer of nodes that's nested to another node
    * @private
    */
-  const nestedNodes = createList<NodeContent>();
+  const nestedNodes = createList<TagNode>();
+  /**
+   * Array that new nodes are appended to: the content of the innermost open
+   * nested tag, or the root list. Tracked on push/flush of `nestedNodes`, so the
+   * per-token append is a plain push instead of a stack lookup plus type checks.
+   * @private
+   */
+  let content = nodes.ref() as NodeContent[];
   /**
    * Temp buffer of nodes [tag..]...[/tag]
    * @private
@@ -103,25 +114,20 @@ function parse(input: string, opts: ParseOptions = {}) {
   /**
    * @private
    */
-  function getNodesContent() {
-    const lastNestedNode = nestedNodes.last();
-
-    if (lastNestedNode && isTagNode(lastNestedNode)) {
-      return lastNestedNode.content;
-    }
-
-    return nodes.ref();
+  function nestedPush(node: TagNode) {
+    nestedNodes.push(node);
+    content = node.content as NodeContent[];
   }
 
   /**
    * @private
    */
-  function nodesAppend(node: NodeContent) {
-    const nodes = getNodesContent() as TagNodeTree;
+  function nestedFlush() {
+    nestedNodes.flush();
 
-    if (Array.isArray(nodes) && typeof node !== "undefined") {
-      nodes.push(isTagNode(node) ? node.toTagNode() : node);
-    }
+    const parent = nestedNodes.last();
+
+    content = (parent ? parent.content : nodes.ref()) as NodeContent[];
   }
 
   /**
@@ -137,9 +143,9 @@ function parse(input: string, opts: ParseOptions = {}) {
     activeTagNode = tagNode;
 
     if (isNested) {
-      nestedNodes.push(tagNode);
+      nestedPush(tagNode);
     } else {
-      nodesAppend(tagNode);
+      content.push(tagNode);
     }
   }
 
@@ -153,14 +159,14 @@ function parse(input: string, opts: ParseOptions = {}) {
 
     activeTagNodeFlush();
 
-    if (isTagNode(lastNestedNode) && lastNestedNode.tag === tagName) {
-      nestedNodes.flush();
+    if (lastNestedNode && lastNestedNode.tag === tagName) {
+      nestedFlush();
       lastNestedNode.setEnd({ from: token.getStart(), to: token.getEnd() });
-      nodesAppend(lastNestedNode);
+      content.push(lastNestedNode);
       return;
     }
 
-    nodesAppend(token.toString(tagOpts));
+    content.push(token.toString(tagOpts));
     if (isTagNested(tagName) && typeof options.onError === "function") {
       const tag = token.getValue();
       const line = token.getLine();
@@ -175,57 +181,30 @@ function parse(input: string, opts: ParseOptions = {}) {
   }
 
   /**
+   * Attribute tokens only mean something right after their tag token
    * @private
    * @param {Token} token
    */
-  function nodeHandle(token: Token) {
+  function attrHandle(token: Token, type: number) {
+    if (!activeTagNode) {
+      return;
+    }
 
     const tokenValue = token.getValue();
 
-    if (activeTagNode) {
-      switch (token.type) {
-        case TYPE_ATTR_NAME:
-          activeTagNodesAttrName = tokenValue;
+    if (type === TYPE_ATTR_NAME) {
+      activeTagNodesAttrName = tokenValue;
 
-          if (tokenValue) {
-            activeTagNode.attr(tokenValue, "");
-          }
-          break;
-
-        case TYPE_ATTR_VALUE:
-          if (activeTagNodesAttrName) {
-            activeTagNode.attr(activeTagNodesAttrName, tokenValue);
-            activeTagNodesAttrName = null;
-          } else {
-            activeTagNode.attr(tokenValue, tokenValue);
-          }
-          break;
-
-        case TYPE_SPACE:
-        case TYPE_NEW_LINE:
-        case TYPE_WORD:
-          // `token.toString()` yields "[value]", so this can only match a tag
-          // name that literally starts with "[" — possible in principle with a
-          // custom openTag, never in practice. Building that string for every
-          // text token inside a tag is pure waste, so only do it when the
-          // nested-tag set actually holds such a name.
-          if (nestedTagsMayStartWithBraket && isTagNested(token.toString())) {
-            activeTagNode.append(tokenValue);
-          } else {
-            nodesAppend(tokenValue);
-          }
-          break;
-
-        case TYPE_TAG:
-          // if tag is not allowed, just pass it as is
-          nodesAppend(token.toString(tagOpts));
-          break;
+      if (tokenValue) {
+        activeTagNode.attr(tokenValue, "");
       }
-    } else if (token.isText()) {
-      nodesAppend(tokenValue);
-    } else if (token.isTag()) {
-      // if tag is not allowed, just pass it as is
-      nodesAppend(token.toString(tagOpts));
+    } else if (type === TYPE_ATTR_VALUE) {
+      if (activeTagNodesAttrName) {
+        activeTagNode.attr(activeTagNodesAttrName, tokenValue);
+        activeTagNodesAttrName = null;
+      } else {
+        activeTagNode.attr(tokenValue, tokenValue);
+      }
     }
   }
 
@@ -234,11 +213,26 @@ function parse(input: string, opts: ParseOptions = {}) {
    * @param {Token} token
    */
   function onToken(token: Token) {
-    if (token.isTag()) {
-      if (onlyAllowTags.length && !onlyAllowTags.includes(token.getName().toLowerCase())) {
+    const type = token.type;
+
+    // Text is by far the most common token, so it is checked first and costs
+    // one push.
+    if (type === TYPE_WORD || type === TYPE_SPACE || type === TYPE_NEW_LINE) {
+      // `token.toString()` yields "[value]", so this can only match a tag
+      // name that literally starts with "[" — possible in principle with a
+      // custom openTag, never in practice. Building that string for every
+      // text token inside a tag is pure waste, so only do it when the
+      // nested-tag set actually holds such a name.
+      if (activeTagNode && nestedTagsMayStartWithBraket && isTagNested(token.toString())) {
+        activeTagNode.append(token.getValue());
+      } else {
+        content.push(token.getValue());
+      }
+    } else if (type === TYPE_TAG) {
+      if (hasAllowList && !onlyAllowTags.has(token.getName().toLowerCase())) {
         // Keep the original spelling and attributes without changing the nesting stack.
         activeTagNodeFlush();
-        nodesAppend(input.slice(token.getStart(), token.getEnd()));
+        content.push(input.slice(token.getStart(), token.getEnd()));
         return;
       }
 
@@ -250,7 +244,7 @@ function parse(input: string, opts: ParseOptions = {}) {
         tagHandleEnd(token);
       }
     } else {
-      nodeHandle(token);
+      attrHandle(token, type);
     }
   }
 
@@ -267,27 +261,31 @@ function parse(input: string, opts: ParseOptions = {}) {
     whitespaceInTags: options.whitespaceInTags,
   });
 
-  // eslint-disable-next-line no-unused-vars
-  const tokens = tokenizer.tokenize();
+  tokenizer.tokenize();
 
   // handles situations where we opened tag, but forget to close them
   // for ex [q]test[/q][u]some[/u][q]some [u]some[/u] // forgot to close [/q]
   // so we need to flush nested content to nodes array
-  do {
-    const node = nestedNodes.flush();
+  //
+  // Every tag still on the stack is unclosed, so all of them dissolve into the
+  // root list in document order: opening tag as text, then its content. Walking
+  // the stack outermost-first writes each item once; unwinding it innermost-first
+  // would re-copy the inner content at every level, which is quadratic in depth.
+  const unclosed = nestedNodes.ref();
+  const result = nodes.ref() as NodeContent[];
 
-    if (isTagNode(node) && isTagNested(node.tag)) {
-      const content = getNodesContent() as TagNodeTree;
-      if (Array.isArray(content)) {
-        content.push(node.toTagStart(tagOpts));
-        if (Array.isArray(node.content)) {
-          node.content.forEach((item) => content.push(item));
-        }
+  for (let i = 0; i < unclosed.length; i++) {
+    const node = unclosed[i];
+    const nodeContent = node.content;
+
+    result.push(node.toTagStart(tagOpts));
+
+    if (Array.isArray(nodeContent)) {
+      for (let j = 0; j < nodeContent.length; j++) {
+        result.push(nodeContent[j]);
       }
-    } else if (typeof node !== 'undefined') {
-      nodesAppend(node);
     }
-  } while (nestedNodes.has());
+  }
 
   return nodes.ref();
 }

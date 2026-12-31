@@ -1313,4 +1313,69 @@ sdfasdfasdf
       ]);
     });
   });
+
+  describe('large and unbalanced inputs', () => {
+    test('unclosed nested tags dissolve into text in document order', () => {
+      const ast = parse('[b]1[b]2[b]3[/b]');
+
+      expect(ast).toBeMatchAST([
+        '[b]',
+        '1',
+        '[b]',
+        '2',
+        { tag: 'b', attrs: {}, content: ['3'] },
+      ]);
+    });
+
+    test('unclosed nested tags keep their attributes and content at any depth', () => {
+      const depth = 2000;
+      const ast = parse(`${'[q=1]x'.repeat(depth)}[/q]`);
+
+      // every unclosed level gives "[q="1"]" and "x", the innermost one is a node
+      expect(ast).toHaveLength((depth - 1) * 2 + 1);
+      expect(ast[0]).toBe('[q="1"]');
+      expect(ast[1]).toBe('x');
+      expect(ast[ast.length - 3]).toBe('[q="1"]');
+      expect(ast[ast.length - 2]).toBe('x');
+      expect(ast).toBeMatchAST(new Array(depth * 2 - 2).fill(expect.any(String)).concat([
+        { tag: 'q', attrs: { 1: '1' }, content: ['x'] },
+      ]));
+    });
+
+    test('tells closed tags from unclosed ones with many distinct tag names', () => {
+      const count = 60;
+      const input = Array.from({ length: count }, (_, i) => (
+        i % 2 ? `[t${i}]v${i}` : `[t${i}]v${i}[/t${i}]`
+      )).join('');
+      const ast = parse(input);
+      const output = Array.from({ length: count }, (_, i) => (
+        i % 2
+          ? [{ tag: `t${i}`, attrs: {}, content: [] }, `v${i}`]
+          : [{ tag: `t${i}`, attrs: {}, content: [`v${i}`] }]
+      )).flat();
+
+      expect(ast).toHaveLength(output.length);
+      expect(ast).toBeMatchAST(output);
+    });
+
+    test('many distinct tag names with caseFreeTags', () => {
+      const count = 40;
+      const input = Array.from({ length: count }, (_, i) => `[Tag${i}]v[/TAG${i}]`).join('');
+      const ast = parse(input, { caseFreeTags: true });
+
+      expect(ast).toHaveLength(count);
+      expect(ast).toBeMatchAST(Array.from({ length: count }, (_, i) => (
+        { tag: `tag${i}`, attrs: {}, content: ['v'] }
+      )));
+    });
+
+    test('open brackets that never close stay text', () => {
+      const ast = parse(`${'[a'.repeat(500)}]`);
+
+      // only the last "[a]" is a tag, every "[a" before it is text
+      expect(ast).toHaveLength(999);
+      expect(ast.slice(0, 4)).toEqual(['[', 'a', '[', 'a']);
+      expect(ast.slice(-3)).toBeMatchAST(['[', 'a', { tag: 'a', attrs: {}, content: [] }]);
+    });
+  });
 });
