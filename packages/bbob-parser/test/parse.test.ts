@@ -552,6 +552,18 @@ describe('Parser', () => {
     expect(ast).toBeMatchAST(output);
   });
 
+  test('only a matching closing tag ends the current node', () => {
+    expect(parse('[b]a[/i]b[/b]')).toBeMatchAST([
+      { tag: 'b', content: ['a', '[/i]', 'b'], end: { from: 9, to: 13 } },
+    ]);
+  });
+
+  test('a repeated closing tag stays in the text', () => {
+    expect(parse('[b]x[/b] [/b] y')).toBeMatchAST([
+      { tag: 'b', content: ['x'] }, ' ', '[/b]', ' ', 'y',
+    ]);
+  });
+
   test('parse closed tag', () => {
     const ast = parse('[/h1]');
     const output = [

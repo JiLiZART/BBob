@@ -190,19 +190,20 @@ function parse(input: string, opts: ParseOptions = {}) {
    * @param {Token} token
    */
   function tagHandleEnd(token: Token) {
-    const lastNestedNode = nestedNodes.flush();
+    const lastNestedNode = nestedNodes.last();
+    const tagName = getValue(token.getValue().slice(1));
 
     activeTagNodeFlush();
 
-    if (lastNestedNode) {
-      if (isTagNode(lastNestedNode)) {
-        lastNestedNode.setEnd({ from: token.getStart(), to: token.getEnd() });
-      }
-
+    if (isTagNode(lastNestedNode) && lastNestedNode.tag === tagName) {
+      nestedNodes.flush();
+      lastNestedNode.setEnd({ from: token.getStart(), to: token.getEnd() });
       nodesAppend(lastNestedNode);
-    } else if (!isTagNested(token.getValue().slice(1))) { // when we have only close tag [/some] without any open tag
-      nodesAppend(token.toString(tagOpts));
-    } else if (typeof options.onError === "function") {
+      return;
+    }
+
+    nodesAppend(token.toString(tagOpts));
+    if (isTagNested(tagName) && typeof options.onError === "function") {
       const tag = token.getValue();
       const line = token.getLine();
       const column = token.getColumn();
