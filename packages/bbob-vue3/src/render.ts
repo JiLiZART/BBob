@@ -20,6 +20,7 @@ const toAST = (
 ) =>
   core(plugins).process(source, {
     ...options,
+    restrictToPresetTags: true,
     render: (input) => html.render(input, { stripTags: true }),
   }).tree;
 

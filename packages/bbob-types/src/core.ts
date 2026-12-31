@@ -5,6 +5,8 @@ export interface BBobCoreOptions<
     Data = unknown | null,
     Options extends ParseOptions = ParseOptions
 > extends ParseOptions {
+  /** Allow callers to narrow preset tag lists without enabling raw tags. */
+  restrictToPresetTags?: boolean;
   escapeHTML?: boolean;
   skipParse?: boolean;
   parser?: (source: string, options?: Options) => TagNodeObject[];

@@ -41,7 +41,7 @@ export default function bbob<InputValue = string | NodeContent[], Options extend
 
       for (const plugin of plugins) {
         const defaults = plugin?.defaults
-        if (supplied.onlyAllowTags == null && defaults?.onlyAllowTags) {
+        if ((supplied.restrictToPresetTags || supplied.onlyAllowTags == null) && defaults?.onlyAllowTags) {
           allowedTags ??= new Set<string>()
           for (const tag of defaults.onlyAllowTags) allowedTags.add(tag)
         }
@@ -51,7 +51,10 @@ export default function bbob<InputValue = string | NodeContent[], Options extend
       }
 
       if (allowedTags) {
-        options.onlyAllowTags = Array.from(allowedTags)
+        const requested = supplied.onlyAllowTags
+        options.onlyAllowTags = requested?.length
+          ? requested.filter(tag => allowedTags.has(tag))
+          : Array.from(allowedTags)
         // A case variant without a matching callback would pass through as an HTML element.
         options.exactTagNames = true
       }

@@ -21,6 +21,18 @@ const renderBBCode = (input, options) => {
 }
 
 describe('@bbob/vue2', () => {
+  test('renders unsupported BBCode as literal slot text by default', () => {
+    const source = '[iframe srcdoc="<script>alert(1)</script>"][/iframe][div onclick="window.PWNED=1"]x[/div]';
+    const { container } = render({
+      render(h) {
+        return h(Component, { props: { plugins: [preset()] } }, [source]);
+      },
+    });
+
+    expect(container.querySelector('iframe, script, [onclick]')).toBeNull();
+    expect(container.textContent).toBe(source);
+  });
+
   test('[b]bolded text[/b]', () => {
     const html = renderBBCode('[b]bolded text[/b]');
 

@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { h } from 'vue';
 import preset from '@bbob/preset-vue';
 import { render } from '@testing-library/vue3';
 
@@ -21,6 +22,18 @@ const renderBBCode = (input, options) => {
 }
 
 describe('@bbob/vue3', () => {
+  test('renders unsupported BBCode as literal slot text by default', () => {
+    const source = '[iframe srcdoc="<script>alert(1)</script>"][/iframe][div onclick="window.PWNED=1"]x[/div]';
+    const { container } = render({
+      render() {
+        return h(Component, { plugins: [preset()] }, { default: () => source });
+      },
+    });
+
+    expect(container.querySelector('iframe, script, [onclick]')).toBeNull();
+    expect(container.textContent).toBe(source);
+  });
+
   test('[b]bolded text[/b]', () => {
     const html = renderBBCode('[b]bolded text[/b]');
 

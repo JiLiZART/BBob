@@ -10,6 +10,7 @@ import type { StyleValue } from 'vue/types/jsx';
 const toAST = (source: string, plugins: BBobPlugins = [], options: BBobCoreOptions = {}) => core(plugins)
     .process(source, {
       ...options,
+      restrictToPresetTags: true,
       render: (input) => html.render(input, { stripTags: true }),
     }).tree;
 
