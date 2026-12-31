@@ -19,7 +19,7 @@
 <script>
 import Vue from 'vue'
 import preset from '@bbob/preset-vue'
-import MyTag from './MyTagComponent'
+import MyTag from './MyTagComponent.vue'
 
 const myPreset = preset.extend(defTags => ({
   ...defTags,

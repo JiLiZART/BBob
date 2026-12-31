@@ -1,24 +1,11 @@
-# vue2-example
+# BBob Vue 2 example
 
-## Project setup
-```
-npm install
-```
+From the repository root, install dependencies and build the workspace packages.
 
-### Compiles and hot-reloads for development
-```
-npm run serve
+```sh
+pnpm install
+pnpm build
 ```
 
-### Compiles and minifies for production
-```
-npm run build
-```
-
-### Lints and fixes files
-```
-npm run lint
-```
-
-### Customize configuration
-See [Configuration Reference](https://cli.vuejs.org/config/).
+Run `pnpm --filter vue2-example start` for development or
+`pnpm --filter vue2-example generate` for a production build.
