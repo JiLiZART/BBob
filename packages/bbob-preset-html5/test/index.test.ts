@@ -10,6 +10,19 @@ const parse = (input: string) => {
 };
 
 describe('@bbob/preset-html5', () => {
+  test.each([true, false])('preserves disallowed tags with caseFreeTags=%s', (caseFreeTags) => {
+    const options = { caseFreeTags, onlyAllowTags: ['b'] };
+    const bold = '<span style="font-weight: bold;">Test</span>';
+
+    expect(html('[Test] [b]Test[/b]', preset(), options)).toBe(`[Test] ${bold}`);
+    expect(html('[Foo=bar][/foo] [b]Test[/b]', preset(), options)).toBe(`[Foo=bar][/foo] ${bold}`);
+  });
+
+  test('a disallowed closing tag leaves the surrounding tag open', () => {
+    expect(html('[b]before[/Foo]after[/b]', preset(), { onlyAllowTags: ['b'] }))
+      .toBe('<span style="font-weight: bold;">before[/Foo]after</span>');
+  });
+
   test('[b]bolded text[/b]', () => {
     const input = '[b]bolded text[/b]';
     const result = '<span style="font-weight: bold;">bolded text</span>';
