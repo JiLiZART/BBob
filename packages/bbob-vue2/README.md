@@ -1,41 +1,68 @@
 # @bbob/vue2
+
 [![install size](https://packagephobia.now.sh/badge?p=@bbob/vue2)](https://packagephobia.now.sh/result?p=@bbob/vue2) [![Known Vulnerabilities](https://snyk.io/test/github/JiLiZART/bbob/badge.svg?targetFile=packages%2Fbbob-vue2%2Fpackage.json)](https://snyk.io/test/github/JiLiZART/bbob?targetFile=packages%2Fbbob-vue2%2Fpackage.json)
 
-> Converts @bbob/parser AST tree to Vue 2
+Render BBCode as Vue 2 virtual nodes with a component or a render function.
 
+## Install
 
-```shell
-npm i @bbob/vue2 @bbob/preset-vue
+```sh
+npm install @bbob/vue2 @bbob/preset-vue
 ```
+
+## Usage
+
+Import the component locally in a single-file component.
+
+```vue
+<script>
+import { Component as BBCode } from '@bbob/vue2'
+import presetVue from '@bbob/preset-vue'
+
+export default {
+  components: { BBCode },
+  data() {
+    return {
+      message: 'Hello [b]Ada[/b]',
+      plugins: [presetVue()],
+      options: { onlyAllowTags: ['b', 'i'] },
+    }
+  },
+}
+</script>
+
+<template>
+  <BBCode container="p" :plugins="plugins" :options="options">{{ message }}</BBCode>
+</template>
+```
+
+The component reads text from its default slot. Here it renders a paragraph with **Ada** in bold.
+`container` defaults to `span`. The `options` prop forwards parser settings, so this example leaves tags other than `[b]` and `[i]` as text.
+
+## Global registration
+
+To use `<bbob-bbcode>` throughout the app, register the default export before creating the root Vue instance.
 
 ```js
 import Vue from 'vue'
-import VueBbob from '@bbob/vue2';
+import VueBbob from '@bbob/vue2'
 
-Vue.use(VueBbob);
+Vue.use(VueBbob)
 ```
 
-```html
-<template>
-  <div class="vue2">
-    <h2>Generated vue2 here</h2>
-    <bbob-bbcode container="div" :plugins="plugins">{{ bbcode }}</bbob-bbcode>
-  </div>
-</template>
-<script>
-  import Vue from 'vue'
-  import preset from '@bbob/preset-vue'
-  
-  export default Vue.extend({
-    name: 'App',
-    data() {
-      return {
-        bbcode: 'Text [b]bolded[/b] and [i]Some Name[/i]',
-        plugins: [
-          preset()
-        ],
-      }
-    }
-  })
-</script>
+## Render functions
+
+`render(h, source, plugins, options)` returns children for a Vue render function. Vue 2 passes `h` to the component’s render method.
+
+```js
+import { render } from '@bbob/vue2'
+import presetVue from '@bbob/preset-vue'
+
+const plugins = [presetVue()]
+
+export default {
+  render(h) {
+    return h('p', render('Hello [i]again[/i]', plugins))
+  },
+}
 ```
