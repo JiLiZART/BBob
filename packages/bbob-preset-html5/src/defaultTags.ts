@@ -3,6 +3,7 @@ import {
   getUniqAttr,
   isStringNode,
   isTagNode,
+  N,
   TagNode,
 } from "@bbob/plugin-helper";
 
@@ -34,11 +35,25 @@ const styleAttrs = (attrs?: Record<string, unknown>) => {
 
 export const toListNodes = (content?: TagNodeTree) => {
   if (content && Array.isArray(content)) {
+    // without line breaks or [*], '*' is the only item separator
+    const isInline = !content.some((node) =>
+      isTagNode(node) ? TagNode.isOf(node, "*") : String(node).endsWith(N)
+    );
+    // otherwise '*' opens an item only when no text precedes it on the same line
+    let isItemStart = true;
+
     return content.reduce<NodeContent[]>((acc, node) => {
       const listItem = acc[acc.length - 1];
+      const canOpenItem = isItemStart;
+
+      if (isInline || !isStringNode(node) || String(node).endsWith(N)) {
+        isItemStart = true;
+      } else if (String(node).trim()) {
+        isItemStart = false;
+      }
 
       // *Entry
-      if (isStringNode(node) && isStartsWith(String(node), "*")) {
+      if (canOpenItem && isStringNode(node) && isStartsWith(String(node), "*")) {
         // from '*Entry' to 'Entry'
         const content = String(node).slice(1)
 
