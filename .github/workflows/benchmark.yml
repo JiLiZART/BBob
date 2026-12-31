@@ -87,7 +87,7 @@ jobs:
       # The parser sources are compiled by the script itself; it only needs
       # the packages the parser imports.
       - name: Build parser dependencies
-        run: pnpm nx run-many --target=build --projects=@bbob/types,@bbob/plugin-helper
+        run: pnpm nx run-many --target=build --projects=@bbob/plugin-helper
 
       - name: Compare base and pull request
         run: node packages/bbob-parser/bench/compare.mjs --base "origin/${BASE_REF}" --out parser-benchmark.md
