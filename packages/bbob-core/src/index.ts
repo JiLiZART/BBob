@@ -35,7 +35,27 @@ export default function bbob<InputValue = string | NodeContent[], Options extend
 
   return {
     process(input, opts) {
-      const options = opts || { skipParse: false, parser: parse, render: mockRender, data: null } as BBobCoreOptions
+      const supplied = opts || { skipParse: false, parser: parse, render: mockRender, data: null } as BBobCoreOptions
+      const options: BBobCoreOptions = { ...supplied }
+      let allowedTags: Set<string> | undefined
+
+      for (const plugin of plugins) {
+        const defaults = plugin?.defaults
+        if (supplied.onlyAllowTags == null && defaults?.onlyAllowTags) {
+          allowedTags ??= new Set<string>()
+          for (const tag of defaults.onlyAllowTags) allowedTags.add(tag)
+        }
+        if (supplied.escapeHTML == null && defaults?.escapeHTML) {
+          options.escapeHTML = true
+        }
+      }
+
+      if (allowedTags) {
+        options.onlyAllowTags = Array.from(allowedTags)
+        // A case variant without a matching callback would pass through as an HTML element.
+        options.exactTagNames = true
+      }
+
       const parseFn = options.parser || parse;
       const renderFn = options.render;
       const data = options.data || null;

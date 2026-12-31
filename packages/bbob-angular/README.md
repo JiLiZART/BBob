@@ -54,7 +54,7 @@ lose their styling.
 
 Leave `trusted` off for user content. Setting `[trusted]="true"` bypasses Angular's sanitizer for
 the entire result. Only use it when you trust the source and all generated markup.
-The component escapes raw HTML before parsing, but plugins can still generate elements and URLs.
+The HTML renderer escapes text nodes. Plugins can still generate elements and URLs.
 
 ## Keep bold text with sanitization enabled
 

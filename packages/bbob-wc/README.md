@@ -76,4 +76,4 @@ el.options = { onlyAllowTags: ['b', 'i'] }
 el.plugins = [tree => tree.walk(node => node === 'Ada' ? 'Grace' : node)]
 ```
 
-The element escapes source text before parsing. Use trusted plugins and restrict accepted tags when displaying user content.
+The HTML renderer escapes text nodes. Use trusted plugins and restrict accepted tags when displaying user content.

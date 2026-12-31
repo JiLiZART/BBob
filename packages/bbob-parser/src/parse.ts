@@ -14,13 +14,17 @@ function parse(input: string, opts: ParseOptions = {}) {
   const options = opts;
   const openTag = options.openTag || OPEN_BRAKET;
   const closeTag = options.closeTag || CLOSE_BRAKET;
+  const allowed = options.onlyAllowTags || [];
+  // With exactTagNames the list is matched as given, against the node name
+  // the tag gets, and it applies even when empty.
+  const exactTagNames = !!options.exactTagNames;
   // A Set keeps the per-tag allow check O(1) however long the allow list is.
   const onlyAllowTags = new Set(
-    (options.onlyAllowTags || [])
-      .filter(Boolean)
-      .map((tag) => tag.toLowerCase()),
+    exactTagNames
+      ? allowed
+      : allowed.filter(Boolean).map((tag) => tag.toLowerCase()),
   );
-  const hasAllowList = onlyAllowTags.size > 0;
+  const hasAllowList = exactTagNames || onlyAllowTags.size > 0;
   const caseFreeTags = options.caseFreeTags || false;
   // Shared, never mutated by the callees: avoids allocating a fresh options
   // object on every toString()/toTagStart()/toTagEnd() call.
@@ -229,7 +233,9 @@ function parse(input: string, opts: ParseOptions = {}) {
         content.push(token.getValue());
       }
     } else if (type === TYPE_TAG) {
-      if (hasAllowList && !onlyAllowTags.has(token.getName().toLowerCase())) {
+      const allowName = exactTagNames ? getValue(token.getName()) : token.getName().toLowerCase();
+
+      if (hasAllowList && !onlyAllowTags.has(allowName)) {
         // Keep the original spelling and attributes without changing the nesting stack.
         activeTagNodeFlush();
         content.push(input.slice(token.getStart(), token.getEnd()));

@@ -118,7 +118,7 @@ describe('@bbob/preset-html5', () => {
     ['[spoiler]text[/spoiler]', 'Spoiler'],
     ['[spoiler title=title]text[/spoiler]', 'title'],
     ['[spoiler title="   "]text[/spoiler]', 'Spoiler'],
-    ['[spoiler title="<b>secret</b>"]text[/spoiler]', '&lt;b>secret&lt;/b>'],
+    ['[spoiler title="<b>secret</b>"]text[/spoiler]', '&lt;b&gt;secret&lt;/b&gt;'],
     ['[spoiler title="Plot twist" open=true]text[/spoiler]', 'Plot twist'],
   ])('renders %s as a closed disclosure', (input, title) => {
     expect(parse(input)).toBe(`<details><summary>${title}</summary>text</details>`);

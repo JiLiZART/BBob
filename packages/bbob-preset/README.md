@@ -54,4 +54,6 @@ console.log(html('[highlight][b]New[/b][/highlight]', article()))
 // <mark><strong>New</strong></mark>
 ```
 
-Keeping `node.content` lets the preset process nested tags. Tags without a matching handler stay in the tree. Use the renderer's `onlyAllowTags` option to limit accepted BBCode.
+Keeping `node.content` lets the preset process nested tags. By default, tags without a matching handler stay in the tree.
+
+To restrict parsing to registered handlers and escape text in `@bbob/html`, use `createPreset(tags, undefined, { onlyAllowTags: true, escapeHTML: true })`. Extensions inherit these defaults. Core combines the tag names from all participating presets before parsing. Explicit per-call options take precedence, including `onlyAllowTags: []` for unrestricted parsing.
