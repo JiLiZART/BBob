@@ -107,6 +107,7 @@
     "build:umd": "pkg-task",
     "build": "pkg-task",
     "bench": "node bench/run.mjs",
+    "bench:compare": "node bench/compare.mjs",
     "test": "pkg-task",
     "cover": "pkg-task",
     "lint": "pkg-task",

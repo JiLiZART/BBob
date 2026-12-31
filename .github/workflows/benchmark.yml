@@ -35,14 +35,97 @@ jobs:
       - name: Run benchmark
         run: cd benchmark && node index.js | tee output.txt
 
+      # The suite also times other BBCode libraries, for reference only. Their
+      # numbers must not gate this repository: the regex based one runs at
+      # 2-4 ops/sec and swings past the alert threshold between runners.
+      - name: Keep only @bbob results for the regression check
+        run: grep '^@bbob/' benchmark/output.txt | tee benchmark/bbob-output.txt
+
       - name: Store benchmark result
         uses: benchmark-action/github-action-benchmark@v1
         with:
           name: Benchmark.js Benchmark
           tool: 'benchmarkjs'
-          output-file-path: benchmark/output.txt
+          output-file-path: benchmark/bbob-output.txt
           github-token: ${{ secrets.GITHUB_TOKEN }}
           # Show alert with commit comment on detecting possible performance regression
           alert-threshold: '200%'
           comment-on-alert: true
           fail-on-alert: true
+
+  # Base branch vs pull request, @bbob/parser only. The result is a table in
+  # the job summary and in one comment on the pull request, updated on each push.
+  #
+  # Split in two jobs on purpose: this one installs and runs code from the pull
+  # request, so it only gets a read-only token and does not keep it on disk.
+  # Writing the comment is left to a job that runs none of that code.
+  parser-compare:
+    name: Parser benchmark (base vs PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Fetch the base branch
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
+      - name: Install PNPM
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.9.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install
+        run: pnpm install --frozen-lockfile --strict-peer-dependencies
+
+      # The parser sources are compiled by the script itself; it only needs
+      # the packages the parser imports.
+      - name: Build parser dependencies
+        run: pnpm nx run-many --target=build --projects=@bbob/plugin-helper
+
+      - name: Compare base and pull request
+        run: node packages/bbob-parser/bench/compare.mjs --base "origin/${BASE_REF}" --out parser-benchmark.md
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
+      - name: Upload the report
+        uses: actions/upload-artifact@v7
+        with:
+          name: parser-benchmark
+          path: parser-benchmark.md
+          if-no-files-found: error
+          retention-days: 7
+
+  # Pull requests from forks get a read-only token, so they are skipped here:
+  # their table is still in the job summary of the job above.
+  parser-compare-comment:
+    name: Parser benchmark comment
+    needs: parser-compare
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Download the report
+        uses: actions/download-artifact@v8
+        with:
+          name: parser-benchmark
+
+      - name: Comment on the pull request
+        run: gh pr comment "$PR_NUMBER" --body-file parser-benchmark.md --edit-last --create-if-none
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}

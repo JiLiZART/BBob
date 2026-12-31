@@ -15,7 +15,7 @@ import type { LexerOptions, LexerTokenizer } from "@bbob/types";
 import {
   Token, TYPE_ATTR_NAME, TYPE_ATTR_VALUE, TYPE_NEW_LINE, TYPE_SPACE, TYPE_TAG, TYPE_WORD,
 } from './Token.js';
-import { CharGrabber, createCharGrabber, trimChar, unquote } from './utils.js';
+import { trimChar, unquote } from './utils.js';
 
 // for cases <!-- -->
 const EM = '!';
@@ -28,20 +28,26 @@ const CODE_SPACE = SPACE.charCodeAt(0);
 const CODE_TAB = TAB.charCodeAt(0);
 const CODE_EQ = EQ.charCodeAt(0);
 const CODE_N = N.charCodeAt(0);
+const CODE_SLASH = SLASH.charCodeAt(0);
+const CODE_EM = EM.charCodeAt(0);
 
 export function createTokenOfType(type: number, value: string, r = 0, cl = 0, p = 0, e = 0) {
   return new Token(type, value, r, cl, p, e);
 }
-
-const STATE_WORD = 0;
-const STATE_TAG = 1;
-const STATE_TAG_ATTRS = 2;
 
 const TAG_STATE_NAME = 0;
 const TAG_STATE_ATTR = 1;
 const TAG_STATE_VALUE = 2;
 
 const END_POS_OFFSET = 2;  // length + start position offset
+
+/**
+ * Number of distinct tag names `isTokenNested` resolves with a plain buffer
+ * search before it indexes every closing tag of the buffer in one pass.
+ * Real documents use a handful of tag names and never get there; an input made
+ * of thousands of distinct names would otherwise cost one buffer scan per name.
+ */
+const NESTED_SCAN_LIMIT = 16;
 
 const isWhiteSpaceCode = (code: number) => code === CODE_SPACE || code === CODE_TAB;
 const validAttrName = (code: number) => !(code === CODE_EQ || isWhiteSpaceCode(code));
@@ -56,45 +62,41 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
   let row = 0;
   let prevCol = 0;
   let col = 0;
+  // Cursor into `buffer`. Kept in a local instead of a CharGrabber so the main
+  // loop reads and moves it without a method call per step.
+  let pos = 0;
 
-  let tokenIndex = -1;
-  let stateMode = STATE_WORD;
-  let tagMode = TAG_STATE_NAME;
   let contextFreeTag = '';
-  let pendingTagStr = '';
+  // `[/tag]` form of the active context free tag, lowercased once when it opens.
+  let contextFreeEndTag = '';
   // Token count is far smaller than char count; grow on demand rather than
   // reserving one slot per character.
   const tokens: Token[] = [];
   const openTag = options.openTag || OPEN_BRAKET;
   const closeTag = options.closeTag || CLOSE_BRAKET;
   const escapeTags = !!options.enableEscapeTags;
+  const noSpaceInTags = options.whitespaceInTags === false;
   const contextFreeTags = (options.contextFreeTags || [])
     .filter(Boolean)
     .map((tag) => tag.toLowerCase());
   const caseFreeTags = options.caseFreeTags || false;
   const nestedMap = new Map<string, boolean>();
-  const onToken = options.onToken || (() => {
-  });
+  const onToken = options.onToken || null;
+  const bufferLen = buffer.length;
 
   // Structural delimiters are single characters (the char-by-char scan assumes
   // this); cache their codes for numeric comparison in the hot loops.
   const openTagCode = openTag.charCodeAt(0);
   const closeTagCode = closeTag.charCodeAt(0);
-  const CODE_EM = EM.charCodeAt(0);
 
-  const RESERVED_CODES_SET = new Set([
-    closeTagCode, openTagCode, CODE_QUOTEMARK, CODE_BACKSLASH,
-    CODE_SPACE, CODE_TAB, CODE_EQ, CODE_N, CODE_EM,
-  ]);
-  const isCharReservedCode = (code: number) => RESERVED_CODES_SET.has(code);
+  const isCharReservedCode = (code: number) => code === closeTagCode
+    || code === openTagCode || code === CODE_QUOTEMARK || code === CODE_BACKSLASH
+    || code === CODE_SPACE || code === CODE_TAB || code === CODE_EQ
+    || code === CODE_N || code === CODE_EM;
   const isCharTokenCode = (code: number) => code !== openTagCode
     && code !== CODE_SPACE && code !== CODE_TAB && code !== CODE_N;
   const isEscapableCode = (code: number) => (code === openTagCode
     || code === closeTagCode || code === CODE_BACKSLASH);
-  const onSkip = (count = 1) => {
-    col += count;
-  };
-
   const setupContextFreeTag = (name: string, isClosingTag?: boolean) => {
     // Runs for every tag token, but can only ever do anything when
     // contextFreeTags is configured. With none, `contextFreeTag` stays '' for
@@ -114,12 +116,31 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
 
     if (contextFreeTag === '' && contextFreeTags.includes(tagName) && isTokenNested(name)) {
       contextFreeTag = tagName;
+      contextFreeEndTag = toEndTag(tagName).toLowerCase();
     }
   };
   const toEndTag = (tagName: string) => `${openTag}${SLASH}${tagName}${closeTag}`
 
-  const chars = createCharGrabber(buffer, { onSkip });
-  const bufferLen = buffer.length;
+  // Position of the first closeTag at or after the last searched position.
+  // The cursor only moves forward, so a hit stays the answer until the cursor
+  // passes it, and a miss stays a miss for the rest of the buffer. Without this
+  // every openTag re-scanned the buffer up to the next closeTag (twice), which
+  // is quadratic for input like "[a[a[a...".
+  let closeIdx = -1;
+  let closeExhausted = false;
+
+  function findCloseTag(from: number) {
+    if (closeExhausted) {
+      return -1;
+    }
+
+    if (closeIdx < from) {
+      closeIdx = buffer.indexOf(closeTag, from);
+      closeExhausted = closeIdx === -1;
+    }
+
+    return closeIdx;
+  }
 
   /**
    * Emits newly created token to subscriber
@@ -129,304 +150,343 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
    * @param {number} startPos - start position
    * @param {number} endPos - end position
    */
-  function emitToken(type: number, value: string, startPos?: number, endPos?: number) {
-    const token = createTokenOfType(type, value, row, prevCol, startPos, endPos);
+  function emitToken(type: number, value: string, startPos = 0, endPos = 0) {
+    const token = new Token(type, value, row, prevCol, startPos, endPos);
 
-    onToken(token);
+    if (onToken !== null) {
+      onToken(token);
+    }
 
     prevCol = col;
-    tokenIndex += 1;
-    tokens[tokenIndex] = token;
+    tokens.push(token);
   }
 
-  function nextTagState(tagChars: CharGrabber, isSingleValueTag: boolean, masterStartPos: number) {
-    if (tagMode === TAG_STATE_ATTR) {
-      const name = tagChars.grabWhileCode(validAttrName);
-      const isEnd = tagChars.isLast();
-      const isValue = tagChars.getCurrCode() !== CODE_EQ;
+  /**
+   * Tokenizes the name and attributes of `[tag attr=value ...]`.
+   * Runs with the cursor on the first char after openTag.
+   *
+   * Scans `tagStr` with a local index: every attribute char used to go through
+   * a grabber method plus a predicate closure allocated per attribute.
+   *
+   * @param {string} tagStr - tag body, everything between openTag and closeTag
+   */
+  function stateAttrs(tagStr: string) {
+    const startPos = pos;
+    const len = tagStr.length;
 
-      tagChars.skip();
+    pos += len;
 
-      if (isEnd || isValue) {
-        emitToken(TYPE_ATTR_VALUE, unq(name));
-      } else {
-        emitToken(TYPE_ATTR_NAME, name);
-      }
-
-      if (isEnd) {
-        return TAG_STATE_NAME;
-      }
-
-      if (isValue) {
-        return TAG_STATE_ATTR;
-      }
-
-      return TAG_STATE_VALUE;
-    }
-    if (tagMode === TAG_STATE_VALUE) {
-      let stateSpecial = false;
-
-      const validAttrValue = (code: number) => {
-        const isQM = code === CODE_QUOTEMARK;
-        const prevCode = tagChars.getPrevCode();
-        const nextCode = tagChars.getNextCode();
-        const isPrevSLASH = prevCode === CODE_BACKSLASH;
-        const isNextEQ = nextCode === CODE_EQ;
-        const isWS = isWhiteSpaceCode(code);
-        const isNextWS = isWhiteSpaceCode(nextCode);
-
-        if (stateSpecial && isSpecialCode(code)) {
-          return true;
-        }
-
-        if (isQM && !isPrevSLASH) {
-          stateSpecial = !stateSpecial;
-
-          if (!stateSpecial && !(isNextEQ || isNextWS)) {
-            return false;
-          }
-        }
-
-        if (!isSingleValueTag) {
-          return !isWS;
-        }
-
-        return true;
-      };
-      const name = tagChars.grabWhileCode(validAttrValue);
-
-      tagChars.skip();
-
-      emitToken(TYPE_ATTR_VALUE, unq(name));
-      if (tagChars.getPrevCode() === CODE_QUOTEMARK) {
-        prevCol++;
-      }
-
-      if (tagChars.isLast()) {
-        return TAG_STATE_NAME;
-      }
-
-      return TAG_STATE_ATTR;
-    }
-
-    const start = masterStartPos + tagChars.getPos() - 1;
-    const validName = (code: number) => !(code === CODE_EQ || isWhiteSpaceCode(code) || tagChars.isLast());
-    const name = tagChars.grabWhileCode(validName);
-
-    emitToken(TYPE_TAG, name, start, masterStartPos + tagChars.getLength() + 1);
-
-    setupContextFreeTag(name);
-
-    tagChars.skip();
-    prevCol++;
-
-    // in cases when we have [url=someval]GET[/url] and we don't need to parse all
-    if (isSingleValueTag) {
-      return TAG_STATE_VALUE;
-    }
-
-    const hasEQ = tagChars.includes(EQ);
-
-    return hasEQ ? TAG_STATE_ATTR : TAG_STATE_VALUE;
-  }
-
-  function stateTag() {
-    const currChar = chars.getCurr();
-    const isNextCharReserved = isCharReservedCode(chars.getNextCode());
-
-    chars.skip(); // skip openTag
-
-    // detect case where we have '[My word [tag][/tag]' or we have '[My last line word'
-    const substr = chars.substrUntilChar(closeTag);
-
-    const hasInvalidChars = substr.length === 0 || substr.indexOf(openTag) >= 0;
-    const isLastChar = chars.isLast()
-    // Only pay for the space scan when whitespace is actually restricted.
-    const isSpaceRestricted = options.whitespaceInTags === false && substr.indexOf(SPACE) >= 0;
-
-    if (isNextCharReserved || hasInvalidChars || isLastChar || isSpaceRestricted) {
-      emitToken(TYPE_WORD, currChar);
-
-      return STATE_WORD;
-    }
-
-    // [myTag   ]
-    const isNoAttrsInTag = substr.indexOf(EQ) === -1;
-    // [/myTag]
-    const isClosingTag = substr[0] === SLASH;
-
-    // [url] or [/url]
-    if (isNoAttrsInTag || isClosingTag) {
-      const startPos = chars.getPos() - 1;
-      // `substr` already holds exactly the tag name (span up to closeTag);
-      // consume it directly instead of re-scanning char by char.
-      const name = substr;
-      const endPos = startPos + name.length + END_POS_OFFSET;
-
-      chars.advance(name.length);
-      chars.skip(); // skip closeTag
-
-      emitToken(TYPE_TAG, name, startPos, endPos);
-
-      setupContextFreeTag(name, isClosingTag);
-
-      return STATE_WORD;
-    }
-
-    pendingTagStr = substr;
-
-    return STATE_TAG_ATTRS;
-  }
-
-  function stateAttrs() {
-    const startPos = chars.getPos();
-    // stateTag (the only way in here) already sliced the tag body up to
-    // closeTag; reuse it instead of re-scanning it char by char.
-    const tagStr = pendingTagStr;
-
-    chars.skip(tagStr.length, true);
-    const tagGrabber = createCharGrabber(tagStr, { onSkip });
     // Only the tag name (part before the first '=') is needed here; slice it out
     // instead of split()-ing the whole tag string into an array.
     const eqIdx = tagStr.indexOf(EQ);
     const tagName = eqIdx === -1 ? tagStr : tagStr.slice(0, eqIdx);
-    const isEndTag = tagStr[0] === SLASH;
+    const isEndTag = tagStr.charCodeAt(0) === CODE_SLASH;
     const isSingleAttrTag = tagName.indexOf(SPACE) === -1;
+    // in cases when we have [url=someval]GET[/url] and we don't need to parse all
     const isSingleValueTag = !isEndTag && isSingleAttrTag
 
-    tagMode = TAG_STATE_NAME;
+    let tagMode = TAG_STATE_NAME;
+    let i = 0;
 
-    while (tagGrabber.hasNext()) {
-      tagMode = nextTagState(tagGrabber, isSingleValueTag, startPos);
+    while (i < len) {
+      const start = i;
+
+      if (tagMode === TAG_STATE_VALUE) {
+        // inside quotes whitespace and '=' belong to the value
+        let inQuotes = false;
+
+        while (i < len) {
+          const code = tagStr.charCodeAt(i);
+
+          if (!(inQuotes && isSpecialCode(code))) {
+            if (code === CODE_QUOTEMARK && (i === 0 || tagStr.charCodeAt(i - 1) !== CODE_BACKSLASH)) {
+              inQuotes = !inQuotes;
+
+              if (!inQuotes) {
+                // a closing quote ends the value, unless '=' or whitespace follows it
+                const nextCode = i + 1 < len ? tagStr.charCodeAt(i + 1) : -1;
+
+                if (!(nextCode === CODE_EQ || isWhiteSpaceCode(nextCode))) {
+                  break;
+                }
+              }
+            }
+
+            if (!isSingleValueTag && isWhiteSpaceCode(code)) {
+              break;
+            }
+          }
+
+          i++;
+        }
+
+        const value = tagStr.substring(start, i);
+
+        // the scanned chars plus the one that ended the value
+        i++;
+        col += i - start;
+
+        emitToken(TYPE_ATTR_VALUE, unq(value));
+
+        if (tagStr.charCodeAt(i - 1) === CODE_QUOTEMARK) {
+          prevCol++;
+        }
+
+        tagMode = i === len ? TAG_STATE_NAME : TAG_STATE_ATTR;
+      } else {
+        // a tag name and an attribute name both run up to '=' or whitespace
+        while (i < len && validAttrName(tagStr.charCodeAt(i))) {
+          i++;
+        }
+
+        const name = tagStr.substring(start, i);
+
+        if (tagMode === TAG_STATE_ATTR) {
+          const isEnd = i === len;
+          const isValue = isEnd || tagStr.charCodeAt(i) !== CODE_EQ;
+
+          i++;
+          col += i - start;
+
+          if (isValue) {
+            emitToken(TYPE_ATTR_VALUE, unq(name));
+          } else {
+            emitToken(TYPE_ATTR_NAME, name);
+          }
+
+          if (isEnd) {
+            tagMode = TAG_STATE_NAME;
+          } else {
+            tagMode = isValue ? TAG_STATE_ATTR : TAG_STATE_VALUE;
+          }
+        } else {
+          col += i - start;
+
+          emitToken(TYPE_TAG, name, startPos + start - 1, startPos + len + 1);
+
+          setupContextFreeTag(name);
+
+          i++;
+          col++;
+          prevCol++;
+
+          if (isSingleValueTag || tagStr.indexOf(EQ, i) === -1) {
+            tagMode = TAG_STATE_VALUE;
+          } else {
+            tagMode = TAG_STATE_ATTR;
+          }
+        }
+      }
     }
 
-    chars.skip(); // skip closeTag
+    // skip closeTag
+    pos++;
+    col++;
+  }
 
-    return STATE_WORD;
+  /**
+   * Runs with the cursor on an openTag that may start a tag. Emits either the
+   * tag tokens, or the openTag itself as a word when it turns out not to be one.
+   */
+  function stateTag() {
+    const openPos = pos;
+    const nextCode = openPos + 1 < bufferLen ? buffer.charCodeAt(openPos + 1) : -1;
+
+    // skip openTag
+    pos++;
+    col++;
+
+    // A reserved char right after openTag can never start a tag: bail out
+    // before looking at the rest.
+    if (isCharReservedCode(nextCode) || pos === bufferLen) {
+      emitToken(TYPE_WORD, buffer[openPos]);
+
+      return;
+    }
+
+    // detect case where we have '[My word [tag][/tag]' or we have '[My last line word'
+    const closePos = findCloseTag(pos);
+    // tag body: everything between openTag and closeTag
+    const substr = closePos > pos ? buffer.substring(pos, closePos) : '';
+
+    if (
+      substr.length === 0
+      || substr.indexOf(openTag) >= 0
+      // Only pay for the space scan when whitespace is actually restricted.
+      || (noSpaceInTags && substr.indexOf(SPACE) >= 0)
+    ) {
+      emitToken(TYPE_WORD, buffer[openPos]);
+
+      return;
+    }
+
+    // [/myTag]
+    const isClosingTag = substr.charCodeAt(0) === CODE_SLASH;
+
+    // [url] or [/url], no attributes: `substr` already holds exactly the tag
+    // name, consume it directly instead of re-scanning char by char.
+    if (isClosingTag || substr.indexOf(EQ) === -1) {
+      const consumed = substr.length + 1; // name + closeTag
+
+      pos += consumed;
+      col += consumed;
+
+      emitToken(TYPE_TAG, substr, openPos, openPos + substr.length + END_POS_OFFSET);
+
+      setupContextFreeTag(substr, isClosingTag);
+
+      return;
+    }
+
+    stateAttrs(substr);
   }
 
   function stateWord() {
-    const currCode = chars.getCurrCode();
+    const currCode = buffer.charCodeAt(pos);
 
     if (currCode === CODE_N) {
       emitToken(TYPE_NEW_LINE, N);
 
-      chars.skip();
-
+      pos++;
       col = 0;
       prevCol = 0;
       row++;
 
-      return STATE_WORD;
+      return;
     }
 
     if (isWhiteSpaceCode(currCode)) {
       // Same direct scan as the word path below.
-      const start = chars.getPos();
+      const start = pos;
       let end = start + 1;
 
       while (end < bufferLen && isWhiteSpaceCode(buffer.charCodeAt(end))) {
         end++;
       }
 
-      chars.advance(end - start);
+      pos = end;
+      col += end - start;
 
       emitToken(TYPE_SPACE, buffer.substring(start, end));
 
-      return STATE_WORD;
+      return;
     }
 
     if (currCode === openTagCode) {
       if (contextFreeTag) {
-        const fullTagName = toEndTag(contextFreeTag);
-        const foundTag = chars.grabN(fullTagName.length);
-        const isContextFreeEnded = foundTag.toLowerCase() === fullTagName.toLowerCase();
+        // Inside a context free tag only its own closing tag is a tag.
+        const foundTag = buffer.substring(pos, pos + contextFreeEndTag.length);
 
-        if (isContextFreeEnded) {
-          return STATE_TAG;
+        if (foundTag.toLowerCase() === contextFreeEndTag) {
+          stateTag();
+
+          return;
         }
-      } else if (chars.includes(closeTag)) {
-        return STATE_TAG;
+      } else if (findCloseTag(pos) !== -1) {
+        stateTag();
+
+        return;
       }
 
-      emitToken(TYPE_WORD, chars.getCurr());
+      emitToken(TYPE_WORD, buffer[pos]);
 
-      chars.skip();
+      pos++;
+      col++;
       prevCol++;
 
-      return STATE_WORD;
+      return;
     }
 
-    if (escapeTags) {
-      if (currCode === CODE_BACKSLASH) {
-        const currChar = chars.getCurr();
-        const nextChar = chars.getNext();
+    if (escapeTags && currCode === CODE_BACKSLASH) {
+      const nextCode = pos + 1 < bufferLen ? buffer.charCodeAt(pos + 1) : -1;
 
-        chars.skip(); // skip the \ without emitting anything
+      // skip the \ without emitting anything
+      pos++;
+      col++;
 
-        if (nextChar && isEscapableCode(nextChar.charCodeAt(0))) {
-          chars.skip(); // skip past the [, ] or \ as well
+      if (isEscapableCode(nextCode)) {
+        // skip past the [, ] or \ as well
+        pos++;
+        col++;
 
-          emitToken(TYPE_WORD, nextChar);
+        emitToken(TYPE_WORD, buffer[pos - 1]);
 
-          return STATE_WORD;
-        }
-
-        emitToken(TYPE_WORD, currChar);
-
-        return STATE_WORD;
+        return;
       }
 
-      const isChar = (code: number) => isCharTokenCode(code) && code !== CODE_BACKSLASH;
+      emitToken(TYPE_WORD, BACKSLASH);
 
-      const word = chars.grabWhileCode(isChar);
-
-      emitToken(TYPE_WORD, word);
-
-      return STATE_WORD;
+      return;
     }
 
-    // Hottest loop of the lexer (every plain word). Scan the buffer directly:
-    // grabWhileCode is shared by many different predicates, so V8 cannot
-    // inline the per-char callback there, while this call site is monomorphic.
-    const start = chars.getPos();
+    // Hottest loop of the lexer (every plain word). Scan the buffer directly,
+    // so the per-char test is inlined into this one call site.
+    const start = pos;
     let end = start + 1; // current char is already known to be a word char
 
-    while (end < bufferLen && isCharTokenCode(buffer.charCodeAt(end))) {
-      end++;
+    if (escapeTags) {
+      // a backslash may start an escape, so it ends the word
+      while (end < bufferLen && isCharTokenCode(buffer.charCodeAt(end))
+        && buffer.charCodeAt(end) !== CODE_BACKSLASH) {
+        end++;
+      }
+    } else {
+      while (end < bufferLen && isCharTokenCode(buffer.charCodeAt(end))) {
+        end++;
+      }
     }
 
-    chars.advance(end - start);
+    pos = end;
+    col += end - start;
 
     emitToken(TYPE_WORD, buffer.substring(start, end));
-
-    return STATE_WORD;
   }
 
   function tokenize() {
-    stateMode = STATE_WORD;
-
-    while (chars.hasNext()) {
-      switch (stateMode) {
-        case STATE_TAG:
-          stateMode = stateTag();
-          break;
-        case STATE_TAG_ATTRS:
-          stateMode = stateAttrs();
-          break;
-        case STATE_WORD:
-        default:
-          stateMode = stateWord();
-          break;
-      }
+    while (pos < bufferLen) {
+      stateWord();
     }
-
-    tokens.length = tokenIndex + 1;
 
     return tokens;
   }
 
   let lowercaseBuffer: string | null = null;
+  // Names of every closing tag in the buffer, built on demand.
+  let closingTagNames: Set<string> | null = null;
+  let nestedScans = 0;
+
+  /**
+   * Collects the name of every `[/name]` in `source` in a single pass.
+   * Names holding an openTag are left out, the caller searches for those.
+   */
+  function collectClosingTagNames(source: string, open: string, close: string) {
+    const names = new Set<string>();
+    const prefix = open + SLASH;
+    let closeAt = -1;
+    let start = source.indexOf(prefix);
+
+    while (start !== -1) {
+      const nameStart = start + prefix.length;
+
+      if (closeAt < nameStart) {
+        closeAt = source.indexOf(close, nameStart);
+
+        if (closeAt === -1) {
+          break;
+        }
+      }
+
+      const nextOpen = source.indexOf(open, nameStart);
+
+      if (nextOpen === -1 || nextOpen >= closeAt) {
+        names.add(source.substring(nameStart, closeAt));
+      }
+
+      start = source.indexOf(prefix, start + 1);
+    }
+
+    return names;
+  }
 
   function isTokenNested(tokenValue: string) {
     // Key the cache by the raw tag name: building the `[/name]` form on every
@@ -437,15 +497,36 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
       return cached;
     }
 
-    const value = toEndTag(tokenValue);
-
-    let status: boolean;
+    let source = buffer;
+    let needle = toEndTag(tokenValue);
 
     if (caseFreeTags) {
       if (!lowercaseBuffer) lowercaseBuffer = buffer.toLowerCase();
-      status = lowercaseBuffer.indexOf(value.toLowerCase()) > -1;
-    } else {
-      status = buffer.indexOf(value) > -1;
+
+      source = lowercaseBuffer;
+      needle = needle.toLowerCase();
+    }
+
+    let status: boolean | null = null;
+
+    // The one-pass index answers exactly what the search does, but only for
+    // single char delimiters and a name that holds neither of them.
+    if (++nestedScans > NESTED_SCAN_LIMIT && needle.length === tokenValue.length + 3) {
+      const open = needle[0];
+      const close = needle[needle.length - 1];
+      const name = needle.slice(2, -1);
+
+      if (name.indexOf(open) === -1 && name.indexOf(close) === -1) {
+        if (closingTagNames === null) {
+          closingTagNames = collectClosingTagNames(source, open, close);
+        }
+
+        status = closingTagNames.has(name);
+      }
+    }
+
+    if (status === null) {
+      status = source.indexOf(needle) > -1;
     }
 
     nestedMap.set(tokenValue, status);

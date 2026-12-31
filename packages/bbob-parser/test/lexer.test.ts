@@ -702,4 +702,37 @@ input.buttonred{cursor:hand;font-family:verdana;background:#d12124;color:#fff;he
       expect(tokens).toBeMatchOutput([]);
     });
   });
+
+  describe('isTokenNested', () => {
+    // enough distinct names to move the lexer from searching the buffer per
+    // name to its one-pass index of closing tags
+    const warmUp = (lexer: ReturnType<typeof createLexer>) => {
+      for (let i = 0; i < 20; i++) {
+        lexer.isTokenNested!(`warm${i}`);
+      }
+    };
+    const cases: Array<[string, Record<string, unknown>, string[], string[]]> = [
+      ['default tags', {}, ['b', 'i u', '', 'x=1', '[/b'], ['c', 'B', 'i', 'b]', '[b', 'nope']],
+      ['caseFreeTags', { caseFreeTags: true }, ['b', 'B', 'I U', 'x=1'], ['c', 'nope']],
+      ['custom tags', { openTag: '<', closeTag: '>' }, ['p', 'ul'], ['b', 'i u', 'nope']],
+      ['same open and close tag', { openTag: '|', closeTag: '|' }, ['s', 'r'], ['b', 'nope']],
+    ];
+    const input = '[b]1[/b] [c]2 [/i u] [/] [/x=1] [/[/b] <p>3</p></ul> |s|4|/s||/r|';
+
+    test.each(cases)('%s', (_, options, nested, notNested) => {
+      const plain = createLexer(input, options);
+      const indexed = createLexer(input, options);
+
+      warmUp(indexed);
+
+      nested.forEach((name) => {
+        expect([name, plain.isTokenNested!(name)]).toEqual([name, true]);
+        expect([name, indexed.isTokenNested!(name)]).toEqual([name, true]);
+      });
+      notNested.forEach((name) => {
+        expect([name, plain.isTokenNested!(name)]).toEqual([name, false]);
+        expect([name, indexed.isTokenNested!(name)]).toEqual([name, false]);
+      });
+    });
+  });
 });
