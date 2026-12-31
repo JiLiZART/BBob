@@ -5,6 +5,7 @@ export interface BBobCoreOptions<
     Data = unknown | null,
     Options extends ParseOptions = ParseOptions
 > extends ParseOptions {
+  escapeHTML?: boolean;
   skipParse?: boolean;
   parser?: (source: string, options?: Options) => TagNodeObject[];
   render?: (ast?: TagNodeTree, options?: Options) => string;
@@ -23,6 +24,7 @@ export interface BBobPluginOptions<
 }
 
 export interface BBobPluginFunction {
+  defaults?: Pick<BBobCoreOptions, "onlyAllowTags" | "escapeHTML">;
   (tree: BBobCoreTagNodeTree, options: BBobPluginOptions): BBobCoreTagNodeTree;
 }
 

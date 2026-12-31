@@ -44,7 +44,10 @@ function renderNode(node?: TagNodeTree, options?: BBobHTMLOptions): string {
   }
 
   if (typeof node === 'string' || typeof node === 'number') {
-    return String(node);
+    const text = String(node);
+    return options?.escapeHTML
+      ? text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      : text;
   }
 
   if (Array.isArray(node)) {

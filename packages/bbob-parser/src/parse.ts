@@ -14,9 +14,10 @@ function parse(input: string, opts: ParseOptions = {}) {
   const options = opts;
   const openTag = options.openTag || OPEN_BRAKET;
   const closeTag = options.closeTag || CLOSE_BRAKET;
-  const onlyAllowTags = (options.onlyAllowTags || [])
-    .filter(Boolean)
-    .map((tag) => tag.toLowerCase());
+  const allowed = options.onlyAllowTags || [];
+  const onlyAllowTags = options.exactTagNames
+    ? allowed
+    : allowed.filter(Boolean).map((tag) => tag.toLowerCase());
   const caseFreeTags = options.caseFreeTags || false;
   // Shared, never mutated by the callees: avoids allocating a fresh options
   // object on every toString()/toTagStart()/toTagEnd() call.
@@ -235,7 +236,10 @@ function parse(input: string, opts: ParseOptions = {}) {
    */
   function onToken(token: Token) {
     if (token.isTag()) {
-      if (onlyAllowTags.length && !onlyAllowTags.includes(token.getName().toLowerCase())) {
+      const disallowed = options.exactTagNames
+        ? !onlyAllowTags.includes(getValue(token.getName()))
+        : onlyAllowTags.length && !onlyAllowTags.includes(token.getName().toLowerCase());
+      if (disallowed) {
         // Keep the original spelling and attributes without changing the nesting stack.
         activeTagNodeFlush();
         nodesAppend(input.slice(token.getStart(), token.getEnd()));

@@ -56,4 +56,6 @@ console.log(render([{ tag: 'strong', attrs: {}, content: ['Hello'] }]))
 
 ## User-provided content
 
-The renderer writes text nodes verbatim. `stripTags` removes node wrappers but leaves raw HTML in text untouched. Restrict BBCode with `onlyAllowTags` and sanitize untrusted HTML before inserting it into a page.
+The HTML5 preset enables `escapeHTML` and restricts parsed BBCode to its registered tags. For example, `[foo]<b>[/foo]` produces `[foo]&lt;b&gt;[/foo]`. The renderer escapes text even with `stripTags: true`.
+
+Without a participating preset, the renderer still writes arbitrary tag names and raw text. Use only trusted trees with `render` or `skipParse`, which bypass parser restrictions. Setting `escapeHTML: false` permits raw HTML. An explicit `onlyAllowTags` replaces the preset list and `[]` allows all tags. Use trusted plugins and sanitize output as needed, especially for custom tags and user-controlled styles.

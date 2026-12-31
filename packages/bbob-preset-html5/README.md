@@ -58,4 +58,6 @@ console.log(html('[b]Important[/b]', semantic()))
 // <strong>Important</strong>
 ```
 
-The preset leaves unrecognized tags in the tree. Use `onlyAllowTags` to restrict accepted tags and sanitize untrusted output before displaying it as HTML.
+The parser preserves unrecognized BBCode as text. The HTML renderer escapes text nodes by default. Extensions inherit both defaults and contribute their own handlers. Use `caseFreeTags: true` to match lowercase handlers regardless of input casing.
+
+An explicit `onlyAllowTags` replaces the preset list. Include only names with trusted handlers. An empty array restores unrestricted tag rendering, and `escapeHTML: false` permits raw HTML. Reserve these overrides for trusted input. The preset does not sanitize CSS.

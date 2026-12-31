@@ -35,7 +35,8 @@ export function process<Tags extends PresetTagsDefinition = PresetTagsDefinition
  */
 function createPreset<Tags extends PresetTagsDefinition = PresetTagsDefinition, RootOptions extends PresetOptions = PresetOptions,>(
   defTags: Tags,
-  processor: ProcessorFunction<Tags> = process
+  processor: ProcessorFunction<Tags> = process,
+  defaults: { onlyAllowTags?: boolean; escapeHTML?: boolean } = {}
 ) {
   const presetFactory: PresetFactory<typeof defTags, RootOptions> = <Options extends RootOptions>(opts?: Options) => {
     presetFactory.options = Object.assign(presetFactory.options || {}, opts);
@@ -47,6 +48,10 @@ function createPreset<Tags extends PresetTagsDefinition = PresetTagsDefinition, 
       return processor(defTags, tree, core, presetFactory.options || {});
     }
 
+    presetExecutor.defaults = {
+      onlyAllowTags: defaults.onlyAllowTags ? Object.keys(defTags) : undefined,
+      escapeHTML: defaults.escapeHTML,
+    };
     presetExecutor.options = presetFactory.options as Options;
 
     return presetExecutor;
@@ -57,7 +62,7 @@ function createPreset<Tags extends PresetTagsDefinition = PresetTagsDefinition, 
   ) {
     const newTags = callback(defTags, presetFactory.options)
 
-    return createPreset<typeof newTags, RootOptions>(newTags, processor as unknown as ProcessorFunction<NewTags>);
+    return createPreset<typeof newTags, RootOptions>(newTags, processor as unknown as ProcessorFunction<NewTags>, defaults);
   };
 
   return presetFactory;

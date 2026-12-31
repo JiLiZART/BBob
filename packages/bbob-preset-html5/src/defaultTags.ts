@@ -142,7 +142,7 @@ export const defaultTags = (function createTags() {
     quote: (node) => toNode("blockquote", {}, [toNode("p", {}, node.content)]),
     spoiler: ({ attrs, content }) => {
       const title = typeof attrs?.title === "string" && attrs.title.trim() ? attrs.title : "Spoiler";
-      const summary = toNode("summary", {}, [title.replace(/</g, "&lt;")]);
+      const summary = toNode("summary", {}, [title]);
 
       const body = Array.isArray(content) ? content : [content ?? null];
       return toNode("details", {}, [summary, ...body]);
@@ -150,6 +150,12 @@ export const defaultTags = (function createTags() {
     code: (node) => toNode("pre", {}, node.content),
     style: (node) =>
         toNode("span", toStyle(styleAttrs(node.attrs)), node.content),
+    hr: () => toNode("hr", {}, null),
+    table: (node) => toNode("table", {}, node.content),
+    tr: (node) => toNode("tr", {}, node.content),
+    td: (node) => toNode("td", {}, node.content),
+    // Lists consume these markers before walking their children.
+    "*": (node) => toNode("li", {}, node.content),
     list: (node) => {
       const type = getUniqAttr(node.attrs);
 

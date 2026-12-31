@@ -41,6 +41,8 @@ export interface LexerOptions extends CommonOptions {
 }
 
 export interface ParseOptions extends CommonOptions {
+  /** Match the actual node names passed to preset callbacks, even for an empty list. */
+  exactTagNames?: boolean;
   createTokenizer?: (input: string, options?: LexerOptions) => LexerTokenizer;
   onError?: (error: ParseError) => void;
 }

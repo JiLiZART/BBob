@@ -195,7 +195,7 @@ More examples available in <a href="https://github.com/JiLiZART/BBob/tree/master
 
 #### onlyAllowTags
 
-Parse only allowed tags
+Parse only the listed BBCode tags. With the HTML5 preset, the default list comes from the registered handlers. Unknown BBCode stays visible as text and HTML text nodes are escaped. An explicit list replaces the default. Use `[]` only for trusted input because it allows every tag.
 
 ```js
 import bbobHTML from '@bbob/html'
