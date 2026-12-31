@@ -178,6 +178,26 @@ describe('@bbob/preset-html5', () => {
     expect(parse(input)).toBe(result);
   });
 
+  test.each([
+    ['[list][*]5 * 3 = 15[/list]', '<ul><li>5 * 3 = 15</li></ul>'],
+    ['[list][*]price *tax free[/list]', '<ul><li>price *tax free</li></ul>'],
+    ['[list]*5 * 3 = 15\n*two[/list]', '<ul><li>5 * 3 = 15\n</li><li>two</li></ul>'],
+  ])('keeps an asterisk in the middle of a line: %j', (input, result) => {
+    expect(parse(input)).toBe(result);
+  });
+
+  test.each([
+    ['[list]*one[/list]', '<ul><li>one</li></ul>'],
+    ['[list]\r\n*one\r\n\t *two[/list]', '<ul>\r\n<li>one\r\n\t </li><li>two</li></ul>'],
+    ['[list] *Entry 1 *Entry 2 [/list]', '<ul> <li>Entry 1 </li><li>Entry 2 </li></ul>'],
+    ['[list]*5 *3[/list]', '<ul><li>5 </li><li>3</li></ul>'],
+    ['[list]*a *b[list][*]5 * 3[/list][/list]', '<ul><li>a </li><li>b<ul><li>5 * 3</li></ul></li></ul>'],
+    ['[list][*]one\n*two[/list]', '<ul><li>one\n</li><li>two</li></ul>'],
+    ['[list]*one[list]*inner[/list]*two[/list]', '<ul><li>one<ul><li>inner</li></ul></li><li>two</li></ul>'],
+  ])('starts an item with an asterisk: %j', (input, result) => {
+    expect(parse(input)).toBe(result);
+  });
+
   test('[list=1][/list]', () => {
     const input = `[list=1][/list]`;
     const result = `<ol type="1"></ol>`;
