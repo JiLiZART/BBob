@@ -19,6 +19,19 @@ describe('@bbob/wc', () => {
     expect(el.shadowRoot?.innerHTML).toBe('<span style="font-weight: bold;">bolded text</span>');
   });
 
+  test('the native spoiler summary toggles the disclosure', () => {
+    const el = mount('<bb-code html5>[spoiler title=Hint]secret[/spoiler]</bb-code>');
+    const details = el.shadowRoot!.querySelector('details')!;
+    const summary = details.querySelector('summary')!;
+
+    expect(summary.textContent).toBe('Hint');
+    expect(details.open).toBe(false);
+    summary.click();
+    expect(details.open).toBe(true);
+    summary.click();
+    expect(details.open).toBe(false);
+  });
+
   test('renders unknown tags as html without plugins', () => {
     const el = mount('<bb-code>[b]bolded text[/b]</bb-code>');
 

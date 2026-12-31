@@ -1,55 +1,65 @@
 # @bbob/parser
+
 [![install size](https://packagephobia.now.sh/badge?p=@bbob/parser)](https://packagephobia.now.sh/result?p=@bbob/parser) [![Known Vulnerabilities](https://snyk.io/test/github/JiLiZART/bbob/badge.svg?targetFile=packages%2Fbbob-parser%2Fpackage.json)](https://snyk.io/test/github/JiLiZART/bbob?targetFile=packages%2Fbbob-parser%2Fpackage.json)
 
-> Parses BBCode and returns array AST tree 
-
-Valid for use with [posthtml-render](https://github.com/posthtml/posthtml-render)
+Parse BBCode into an abstract syntax tree (AST). Use the tree to inspect or transform a post before choosing how to display it.
 
 ## Install
 
-```bash
-npm i @bbob/parser
+```sh
+npm install @bbob/parser
 ```
 
 ## Usage
 
-### API
+```js
+import { parse } from '@bbob/parser'
+
+const [quote] = parse('[quote author="Ada"]Hello [b]Sam[/b][/quote]')
+
+console.log(quote.tag)            // quote
+console.log(quote.attrs.author)   // Ada
+console.log(quote.content[2].tag) // b
+console.log(quote.content[2].content) // ['Sam']
+```
+
+The root is an array. Text and whitespace can be separate entries, and tags can contain more tags.
+Here the children are `"Hello"`, `" "` and a bold tag. Use `start` and `end` on a tag to find its opening and closing delimiters in the source. A standalone tag can lack an `end`.
+
+For shorthand attributes such as `[url=https://example.com]`, use `getUniqAttr(node.attrs)` from `@bbob/plugin-helper` to read the value.
+
+## Control which tags are parsed
 
 ```js
 import { parse } from '@bbob/parser'
 
-const options = {
-    onlyAllowTags: ['url', 'h'],
-    onError: (err) => console.warn(err.message, err.lineNumber, err.columnNumber)
-};
-const ast = parse('[url=https://github.com]hello world![/url]', options)
+const nodes = parse('[B]Title[/B] [code][b]example[/b][/code]', {
+  caseFreeTags: true,
+  onlyAllowTags: ['b', 'code'],
+  contextFreeTags: ['code'],
+  onError: ({ tagName, lineNumber, columnNumber }) => {
+    console.warn(tagName, lineNumber, columnNumber)
+  },
+})
+
+console.log(nodes[0].tag) // b
+console.log(nodes[2].content.join('')) // [b]example[/b]
 ```
 
-**Results to** 
+- `caseFreeTags` normalizes tag names to lowercase.
+- A nonempty `onlyAllowTags` list leaves other tags as text.
+- `contextFreeTags` preserves BBCode inside the listed tags as literal text.
+- `openTag` and `closeTag` change the delimiters, for example to `{` and `}`.
 
-```json
-[
-    {
-        "tag": "url",
-        "attrs": {
-            "url": "https://github.com"
-        },
-        "content": ["hello", " ", "world!"]
-    }
-]
-```
+## Render the tree
 
-### PostHTML
+With `posthtml-render` installed, you can serialize the original tag names directly.
 
 ```js
-import render from 'posthtml-render'
 import { parse } from '@bbob/parser'
+import { render } from 'posthtml-render'
 
-const options = {
-    onlyAllowTags: ['url', 'h'],
-    onError: (err) => console.warn(err.message, err.lineNumber, err.columnNumber)
-};
-
-const ast = parse('[url=https://github.com]hello world![/url]', options);
-const html = render(ast) // <url url="https://github.com">hello world!</url>
+console.log(render(parse('[quote]Hello[/quote]'))) // <quote>Hello</quote>
 ```
+
+To translate BBCode such as `[quote]` into HTML such as `<blockquote>`, use `@bbob/html` with `@bbob/preset-html5`.
