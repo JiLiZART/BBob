@@ -114,6 +114,22 @@ describe('@bbob/preset-html5', () => {
     });
   });
 
+  test.each([
+    ['[spoiler]text[/spoiler]', 'Spoiler'],
+    ['[spoiler title=title]text[/spoiler]', 'title'],
+    ['[spoiler title="   "]text[/spoiler]', 'Spoiler'],
+    ['[spoiler title="<b>secret</b>"]text[/spoiler]', '&lt;b>secret&lt;/b>'],
+    ['[spoiler title="Plot twist" open=true]text[/spoiler]', 'Plot twist'],
+  ])('renders %s as a closed disclosure', (input, title) => {
+    expect(parse(input)).toBe(`<details><summary>${title}</summary>text</details>`);
+  });
+
+  test('preserves formatting inside a spoiler', () => {
+    expect(parse('[spoiler]A [b]secret[/b][/spoiler]')).toBe(
+      '<details><summary>Spoiler</summary>A <span style="font-weight: bold;">secret</span></details>'
+    );
+  });
+
   test('[quote="author"]quoted text[/quote]', () => {
     const input = '[quote="author"]quoted text[/quote]';
     const result = '<blockquote><p>quoted text</p></blockquote>';

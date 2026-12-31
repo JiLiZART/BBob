@@ -140,6 +140,13 @@ export const defaultTags = (function createTags() {
       return toNode("img", attrs, null);
     },
     quote: (node) => toNode("blockquote", {}, [toNode("p", {}, node.content)]),
+    spoiler: ({ attrs, content }) => {
+      const title = typeof attrs?.title === "string" && attrs.title.trim() ? attrs.title : "Spoiler";
+      const summary = toNode("summary", {}, [title.replace(/</g, "&lt;")]);
+
+      const body = Array.isArray(content) ? content : [content ?? null];
+      return toNode("details", {}, [summary, ...body]);
+    },
     code: (node) => toNode("pre", {}, node.content),
     style: (node) =>
         toNode("span", toStyle(styleAttrs(node.attrs)), node.content),
