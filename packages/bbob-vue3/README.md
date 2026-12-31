@@ -33,6 +33,12 @@ const options = { onlyAllowTags: ['b', 'i'] }
 The component reads text from its default slot. Here it renders a paragraph with **Ada** in bold.
 `container` defaults to `span`. The `options` prop forwards parser settings, so this example leaves tags other than `[b]` and `[i]` as text.
 
+## User-authored BBCode
+
+With `presetVue()`, unsupported tags and their attributes stay visible as text. An empty `onlyAllowTags` list keeps the preset defaults. A nonempty list can only narrow the preset's tags. Use `presetVue.extend()` to add a trusted callback for a custom tag.
+
+For untrusted posts, use a small list such as `['b', 'i']`. The preset does not validate link destinations. Validate URL schemes before enabling `[url]`, and avoid rendering untrusted input without a preset.
+
 ## Global registration
 
 To use `<bbob-bbcode>` throughout the app, register the default export on the app before mounting it.
@@ -58,7 +64,7 @@ const plugins = [presetVue()]
 
 export default {
   render() {
-    return h('p', render('Hello [i]again[/i]', plugins))
+    return h('p', render(h, 'Hello [i]again[/i]', plugins))
   },
 }
 ```
