@@ -69,7 +69,9 @@ function escapeAttrValue(value: string) {
 }
 
 /**
- * @deprecated use escapeAttrValue
+ * Legacy attribute encoder. It also removes control characters and rewrites
+ * URL schemes, so it can change plain text.
+ * @deprecated Use escapeAttrValue for HTML attribute values.
  */
 const escapeHTML = escapeAttrValue
 

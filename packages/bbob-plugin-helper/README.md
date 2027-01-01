@@ -39,3 +39,9 @@ console.log(quote.toString()) // [quote author="Ada"][b]Hello[/b][/quote]
 `TagNode.create(tag, attrs, content)` accepts an array of text and nested nodes.
 With `null` content, `toString()` emits just the opening tag.
 Use `@bbob/html` with a preset to convert BBCode into HTML.
+
+## Escape an attribute value
+
+Use `escapeAttrValue` when writing a quoted HTML attribute by hand. It escapes HTML characters, strips control characters and rewrites certain URL schemes. For example, `escapeAttrValue('data:a&b')` returns `data%3Aa&amp;b`. The deprecated `escapeHTML` helper is an alias.
+
+Pass raw values to `attrValue` or `@bbob/html` to avoid double escaping. For text nodes, use the HTML renderer's `escapeHTML: true` option. That option preserves ordinary text such as `data:` and line breaks.
