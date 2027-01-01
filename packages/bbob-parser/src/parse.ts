@@ -1,6 +1,6 @@
 import type { NodeContent, ParseOptions } from "@bbob/types";
 
-import { CLOSE_BRAKET, OPEN_BRAKET, TagNode, } from "@bbob/plugin-helper";
+import { CLOSE_BRAKET, OPEN_BRAKET, TagNode, markNamedAttrs } from "@bbob/plugin-helper";
 
 import { createLexer } from "./lexer.js";
 
@@ -144,13 +144,6 @@ function parse(input: string, opts: ParseOptions = {}) {
     const tagNode = TagNode.create(getValue(token.getValue()), {}, [], { from: token.getStart(), to: token.getEnd() });
     const isNested = isTokenNested(token);
 
-    // Named attributes and flags may also have identical keys and values.
-    // Keep this distinction out of the public, enumerable attribute map.
-    const separator = input[token.getStart() + 1 + token.getValue().length];
-    if (separator === " " || separator === "\t") {
-      Object.defineProperty(tagNode.attrs, Symbol.for("@bbob/namedAttrs"), { value: true });
-    }
-
     activeTagNode = tagNode;
 
     if (isNested) {
@@ -204,6 +197,7 @@ function parse(input: string, opts: ParseOptions = {}) {
     const tokenValue = token.getValue();
 
     if (type === TYPE_ATTR_NAME) {
+      markNamedAttrs(activeTagNode.attrs);
       activeTagNodesAttrName = tokenValue;
 
       if (tokenValue) {
