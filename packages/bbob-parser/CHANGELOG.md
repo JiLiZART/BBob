@@ -1,5 +1,29 @@
 # Change Log
 
+## 4.6.0
+
+### Patch Changes
+
+- [`b91cb9c`](https://github.com/JiLiZART/BBob/commit/b91cb9ca77e7322ebd449bc5b892507689fe28a8) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Prevent unknown BBCode and raw HTML text from creating arbitrary HTML elements with the HTML5 preset. Presets can now supply a default tag list and request HTML text escaping. Explicit caller options take precedence. Update these packages together to apply both protections.
+
+- [#358](https://github.com/JiLiZART/BBob/pull/358) [`ecae257`](https://github.com/JiLiZART/BBob/commit/ecae25730d19fbcd3e456fd38d0f197c125999db) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Honor escaped delimiters and backslashes in attribute values when enableEscapeTags is enabled.
+
+- [#359](https://github.com/JiLiZART/BBob/pull/359) [`1320562`](https://github.com/JiLiZART/BBob/commit/1320562b5881d7a2ea4c571374ed4c3a16054e1a) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Mark parsed named attributes so getUniqAttr ignores matching key/value pairs and trailing flags.
+
+- [#354](https://github.com/JiLiZART/BBob/pull/354) [`640aad6`](https://github.com/JiLiZART/BBob/commit/640aad6f211d9fc008d1c57d9acd37f0514710f7) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Keep malformed slash tags out of the rendering tree while preserving surrounding formatting.
+
+- [#345](https://github.com/JiLiZART/BBob/pull/345) [`d3f00a1`](https://github.com/JiLiZART/BBob/commit/d3f00a18739be6aa576580d88c5700d5b49f9c29) Thanks [@horror894](https://github.com/horror894)! - Preserve unmatched closing tags as text and only close an open tag when its name matches.
+
+- [#351](https://github.com/JiLiZART/BBob/pull/351) [`433ace3`](https://github.com/JiLiZART/BBob/commit/433ace3d746ed389bc2612126126e38dc43f0e58) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Expand the package README with installation steps, usage examples, and guidance on common options.
+
+- [#353](https://github.com/JiLiZART/BBob/pull/353) [`748de4c`](https://github.com/JiLiZART/BBob/commit/748de4cad2d9cb2042a697065c07864f85220637) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Speed up the parser 1.6–2.3x and make it linear on inputs that used to be quadratic: deeply nested unclosed tags, many distinct tag names, and open brackets that never close.
+
+- [#347](https://github.com/JiLiZART/BBob/pull/347) [`60ccbbf`](https://github.com/JiLiZART/BBob/commit/60ccbbf862269fcf64bf3a2a2e483ef59a0463c0) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Preserve the original casing, attributes, and closing tags of BBCode excluded by `onlyAllowTags`, even when `caseFreeTags` is enabled. Disallowed closing tags no longer close surrounding allowed tags. Fixes [#346](https://github.com/JiLiZART/BBob/issues/346).
+
+- Updated dependencies [[`b91cb9c`](https://github.com/JiLiZART/BBob/commit/b91cb9ca77e7322ebd449bc5b892507689fe28a8), [`1320562`](https://github.com/JiLiZART/BBob/commit/1320562b5881d7a2ea4c571374ed4c3a16054e1a), [`433ace3`](https://github.com/JiLiZART/BBob/commit/433ace3d746ed389bc2612126126e38dc43f0e58), [`58f6104`](https://github.com/JiLiZART/BBob/commit/58f61040bac56f679c210d9faac4bcf6c1d0cef5)]:
+  - @bbob/types@4.6.0
+  - @bbob/plugin-helper@4.6.0
+
 ## 4.5.0
 
 ### Patch Changes

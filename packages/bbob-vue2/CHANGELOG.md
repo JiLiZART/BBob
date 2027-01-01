@@ -1,5 +1,19 @@
 # Change Log
 
+## 4.6.0
+
+### Patch Changes
+
+- [#351](https://github.com/JiLiZART/BBob/pull/351) [`433ace3`](https://github.com/JiLiZART/BBob/commit/433ace3d746ed389bc2612126126e38dc43f0e58) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Expand the package README with installation steps, usage examples, and guidance on common options.
+
+- [`58f6104`](https://github.com/JiLiZART/BBob/commit/58f61040bac56f679c210d9faac4bcf6c1d0cef5) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Keep unsupported BBCode as text in Vue 2 and Vue 3 with the Vue preset, even when callers pass an empty or broader `onlyAllowTags` list. Use `presetVue.extend()` to register custom tags. Update the renderer, preset and core together.
+
+- Updated dependencies [[`b91cb9c`](https://github.com/JiLiZART/BBob/commit/b91cb9ca77e7322ebd449bc5b892507689fe28a8), [`1320562`](https://github.com/JiLiZART/BBob/commit/1320562b5881d7a2ea4c571374ed4c3a16054e1a), [`433ace3`](https://github.com/JiLiZART/BBob/commit/433ace3d746ed389bc2612126126e38dc43f0e58), [`58f6104`](https://github.com/JiLiZART/BBob/commit/58f61040bac56f679c210d9faac4bcf6c1d0cef5)]:
+  - @bbob/types@4.6.0
+  - @bbob/core@4.6.0
+  - @bbob/html@4.6.0
+  - @bbob/plugin-helper@4.6.0
+
 ## 4.5.0
 
 ### Patch Changes
