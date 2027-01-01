@@ -114,6 +114,9 @@ export const defineStyleNode = (tag: string, style: string) => (node: TagNodeObj
 
 export const defaultTags = (function createTags() {
   const tags: PresetTagsDefinition<string> = {
+    center: defineStyleNode("div", "text-align: center;"),
+    left: defineStyleNode("div", "text-align: left;"),
+    right: defineStyleNode("div", "text-align: right;"),
     b: defineStyleNode("span", "font-weight: bold;"),
     i: defineStyleNode("span", "font-style: italic;"),
     u: defineStyleNode("span", "text-decoration: underline;"),
@@ -149,20 +152,42 @@ export const defaultTags = (function createTags() {
 
       return toNode("img", attrs, null);
     },
-    quote: (node) => toNode("blockquote", {}, [toNode("p", {}, node.content)]),
+    quote: (node) => {
+      const author = getUniqAttr(node.attrs);
+      const paragraph = toNode("p", {}, node.content);
+      return toNode("blockquote", {}, author ? [toNode("cite", {}, [String(author)]), paragraph] : [paragraph]);
+    },
+    youtube: (node, { render }) => {
+      const id = render(node.content).trim();
+      return /^[a-zA-Z0-9_-]{11}$/.test(id)
+        ? toNode("a", { href: `https://www.youtube.com/watch?v=${id}` }, [id])
+        : toNode("span", {}, node.content);
+    },
     spoiler: ({ attrs, content }) => {
-      const title = typeof attrs?.title === "string" && attrs.title.trim() ? attrs.title : "Spoiler";
+      const label = attrs?.title ?? getUniqAttr(attrs);
+      const title = typeof label === "string" && label.trim() ? label : "Spoiler";
       const summary = toNode("summary", {}, [title]);
 
       const body = Array.isArray(content) ? content : [content ?? null];
       return toNode("details", {}, [summary, ...body]);
     },
-    code: (node) => toNode("pre", {}, node.content),
+    pre: (node) => toNode("pre", {}, node.content),
+    code: (node) => {
+      const lang = getUniqAttr(node.attrs);
+      const attrs = typeof lang === "string" && /^[a-z0-9_+-]+$/i.test(lang)
+        ? { class: `language-${lang}` }
+        : {};
+      return toNode("pre", attrs, node.content);
+    },
     style: (node) =>
         toNode("span", toStyle(styleAttrs(node.attrs)), node.content),
     hr: () => toNode("hr", {}, null),
     table: (node) => toNode("table", {}, node.content),
     tr: (node) => toNode("tr", {}, node.content),
+    th: (node) => toNode("th", {}, node.content),
+    li: (node) => toNode("li", {}, node.content),
+    ul: (node) => toNode("ul", {}, toListNodes(node.content)),
+    ol: (node) => toNode("ol", {}, toListNodes(node.content)),
     td: (node) => toNode("td", {}, node.content),
     // Lists consume these markers before walking their children.
     "*": (node) => toNode("li", {}, node.content),

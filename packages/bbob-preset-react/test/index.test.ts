@@ -75,3 +75,11 @@ describe('@bbob/preset-react', () => {
     })
   });
 });
+
+test('uses React props for aligned blocks and code languages', () => {
+  const { tree } = instance.process('[center][code=js]foo[/code][/center]')
+  expect([...tree]).toMatchObject([{
+    attrs: { style: { textAlign: 'center' } },
+    content: [{ attrs: { className: 'language-js' } }],
+  }])
+})
