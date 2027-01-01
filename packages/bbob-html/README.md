@@ -59,3 +59,15 @@ console.log(render([{ tag: 'strong', attrs: {}, content: ['Hello'] }]))
 The HTML5 preset enables `escapeHTML` and restricts parsed BBCode to its registered tags. For example, `[foo]<b>[/foo]` produces `[foo]&lt;b&gt;[/foo]`. The renderer escapes text even with `stripTags: true`.
 
 Without a participating preset, the renderer still writes arbitrary tag names and raw text. Use only trusted trees with `render` or `skipParse`, which bypass parser restrictions. Setting `escapeHTML: false` permits raw HTML. An explicit `onlyAllowTags` replaces the preset list and `[]` allows all tags. Use trusted plugins and sanitize output as needed, especially for custom tags and user-controlled styles.
+
+## Display line breaks
+
+BBob keeps newline characters in text. Browsers normally collapse them into spaces. Apply `white-space: pre-line` to the element containing the rendered HTML to show each line break.
+
+```css
+.post {
+  white-space: pre-line;
+}
+```
+
+Use `pre-wrap` to preserve repeated spaces and indentation too. A nested `<pre>` keeps its own whitespace rules.

@@ -53,3 +53,15 @@ export default function Heading() {
 ```
 
 `render(source, plugins, options)` accepts the same plugins and parser options as the component. See `@bbob/preset-react` for custom tag handlers.
+
+## Display line breaks
+
+Browsers collapse newlines in normal text. Use the wrapper's `whiteSpace` style to display them without inserting HTML into the input.
+
+```jsx
+<BBCode componentProps={{ style: { whiteSpace: 'pre-line' } }} plugins={[presetReact()]}>
+  {'First line\n[b]Second line[/b]'}
+</BBCode>
+```
+
+Choose `pre-wrap` instead to preserve indentation and repeated spaces too.
