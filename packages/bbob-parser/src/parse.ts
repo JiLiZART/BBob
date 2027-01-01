@@ -254,6 +254,26 @@ function parse(input: string, opts: ParseOptions = {}) {
     }
   }
 
+  function appendContent(result: NodeContent[], children: NodeContent[]) {
+    for (let i = 0; i < children.length; i++) {
+      result.push(children[i]);
+    }
+  }
+
+  // Flush outermost first so each item is copied only once, even at depth.
+  function flushUnclosedTags() {
+    const unclosed = nestedNodes.ref();
+    const result = nodes.ref() as NodeContent[];
+
+    for (let i = 0; i < unclosed.length; i++) {
+      const node = unclosed[i];
+      result.push(node.toTagStart(tagOpts));
+      if (Array.isArray(node.content)) {
+        appendContent(result, node.content);
+      }
+    }
+  }
+
   const lexer = opts.createTokenizer ? opts.createTokenizer : createLexer;
 
   tokenizer = lexer(input, {
@@ -269,29 +289,7 @@ function parse(input: string, opts: ParseOptions = {}) {
 
   tokenizer.tokenize();
 
-  // handles situations where we opened tag, but forget to close them
-  // for ex [q]test[/q][u]some[/u][q]some [u]some[/u] // forgot to close [/q]
-  // so we need to flush nested content to nodes array
-  //
-  // Every tag still on the stack is unclosed, so all of them dissolve into the
-  // root list in document order: opening tag as text, then its content. Walking
-  // the stack outermost-first writes each item once; unwinding it innermost-first
-  // would re-copy the inner content at every level, which is quadratic in depth.
-  const unclosed = nestedNodes.ref();
-  const result = nodes.ref() as NodeContent[];
-
-  for (let i = 0; i < unclosed.length; i++) {
-    const node = unclosed[i];
-    const nodeContent = node.content;
-
-    result.push(node.toTagStart(tagOpts));
-
-    if (Array.isArray(nodeContent)) {
-      for (let j = 0; j < nodeContent.length; j++) {
-        result.push(nodeContent[j]);
-      }
-    }
-  }
+  flushUnclosedTags();
 
   return nodes.ref();
 }

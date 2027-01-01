@@ -51,12 +51,39 @@ const NESTED_SCAN_LIMIT = 16;
 
 const isWhiteSpaceCode = (code: number) => code === CODE_SPACE || code === CODE_TAB;
 const validAttrName = (code: number) => !(code === CODE_EQ || isWhiteSpaceCode(code));
-const isSpecialCode =(code: number) => code === CODE_EQ || code === CODE_SPACE || code === CODE_TAB;
+const isSpecialCode = (code: number) => code === CODE_EQ || code === CODE_SPACE || code === CODE_TAB;
 // Both trimChar and unquote only ever act on quotemarks, so an unquoted value
 // (the common case) can skip them entirely.
 const unq = (val: string) => (
   val.indexOf(QUOTEMARK) === -1 ? val : unquote(trimChar(val, QUOTEMARK))
 );
+
+function findNameEnd(source: string, start: number) {
+  let end = start;
+  while (end < source.length && validAttrName(source.charCodeAt(end))) {
+    end++;
+  }
+  return end;
+}
+
+function findAttributeValueEnd(source: string, start: number, singleValue: boolean) {
+  let inQuotes = false;
+  for (let i = start; i < source.length; i++) {
+    const code = source.charCodeAt(i);
+    if (code === CODE_QUOTEMARK && source.charCodeAt(i - 1) !== CODE_BACKSLASH) {
+      inQuotes = !inQuotes;
+      // A closing quote ends the value unless '=' or whitespace follows it.
+      if (!inQuotes && !isSpecialCode(source.charCodeAt(i + 1))) {
+        return i;
+      }
+    }
+
+    if (!inQuotes && !singleValue && isWhiteSpaceCode(code)) {
+      return i;
+    }
+  }
+  return source.length;
+}
 
 export function createLexer(buffer: string, options: LexerOptions = {}): LexerTokenizer {
   let row = 0;
@@ -129,27 +156,25 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
   let closeIdx = -1;
   let closeExhausted = false;
 
+  // An odd run of backslashes escapes the delimiter immediately after it.
   function isEscaped(index: number) {
-    let cursor = index;
-    while (cursor > 0 && buffer.charCodeAt(cursor - 1) === CODE_BACKSLASH) {
-      cursor--;
+    let escaped = false;
+    for (let i = index - 1; i >= 0 && buffer.charCodeAt(i) === CODE_BACKSLASH; i--) {
+      escaped = !escaped;
     }
-    return (index - cursor) % 2 === 1;
+    return escaped;
   }
 
-  function hasOpenTag(value: string, offset: number) {
-    let index = value.indexOf(openTag);
+  function findDelimiter(source: string, delimiter: string, from: number, offset = 0) {
+    let index = source.indexOf(delimiter, from);
     while (escapeTags && index !== -1 && isEscaped(offset + index)) {
-      index = value.indexOf(openTag, index + 1);
+      // Resume past the match, even for consecutive escaped delimiters.
+      index = source.indexOf(delimiter, index + 1);
     }
-    return index !== -1;
+    return index;
   }
 
-  function attributeValue(value: string) {
-    if (!escapeTags || !value.includes(BACKSLASH)) {
-      return unq(value);
-    }
-
+  function unescapeAttribute(value: string) {
     let result = '';
     for (let i = 0; i < value.length; i++) {
       if (value.charCodeAt(i) === CODE_BACKSLASH && isEscapableCode(value.charCodeAt(i + 1))) {
@@ -157,7 +182,12 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
       }
       result += value[i];
     }
-    return unq(result);
+    return result;
+  }
+
+  function attributeValue(value: string) {
+    const needsUnescaping = escapeTags && value.includes(BACKSLASH);
+    return unq(needsUnescaping ? unescapeAttribute(value) : value);
   }
 
   function findCloseTag(from: number) {
@@ -166,10 +196,7 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
     }
 
     if (closeIdx < from) {
-      closeIdx = buffer.indexOf(closeTag, from);
-      while (escapeTags && closeIdx !== -1 && isEscaped(closeIdx)) {
-        closeIdx = buffer.indexOf(closeTag, closeIdx + 1);
-      }
+      closeIdx = findDelimiter(buffer, closeTag, from);
       closeExhausted = closeIdx === -1;
     }
 
@@ -226,34 +253,7 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
       const start = i;
 
       if (tagMode === TAG_STATE_VALUE) {
-        // inside quotes whitespace and '=' belong to the value
-        let inQuotes = false;
-
-        while (i < len) {
-          const code = tagStr.charCodeAt(i);
-
-          if (!(inQuotes && isSpecialCode(code))) {
-            if (code === CODE_QUOTEMARK && (i === 0 || tagStr.charCodeAt(i - 1) !== CODE_BACKSLASH)) {
-              inQuotes = !inQuotes;
-
-              if (!inQuotes) {
-                // a closing quote ends the value, unless '=' or whitespace follows it
-                const nextCode = i + 1 < len ? tagStr.charCodeAt(i + 1) : -1;
-
-                if (!(nextCode === CODE_EQ || isWhiteSpaceCode(nextCode))) {
-                  break;
-                }
-              }
-            }
-
-            if (!isSingleValueTag && isWhiteSpaceCode(code)) {
-              break;
-            }
-          }
-
-          i++;
-        }
-
+        i = findAttributeValueEnd(tagStr, start, isSingleValueTag);
         const value = tagStr.substring(start, i);
 
         // the scanned chars plus the one that ended the value
@@ -268,11 +268,7 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
 
         tagMode = i === len ? TAG_STATE_NAME : TAG_STATE_ATTR;
       } else {
-        // a tag name and an attribute name both run up to '=' or whitespace
-        while (i < len && validAttrName(tagStr.charCodeAt(i))) {
-          i++;
-        }
-
+        i = findNameEnd(tagStr, start);
         const name = tagStr.substring(start, i);
 
         if (tagMode === TAG_STATE_ATTR) {
@@ -345,7 +341,7 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
 
     if (
       substr.length === 0
-      || hasOpenTag(substr, pos)
+      || findDelimiter(substr, openTag, 0, pos) !== -1
       // Only pay for the space scan when whitespace is actually restricted.
       || (noSpaceInTags && substr.indexOf(SPACE) >= 0)
     ) {
