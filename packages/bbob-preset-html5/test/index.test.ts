@@ -47,6 +47,14 @@ describe('@bbob/preset-html5', () => {
     expect(parse(input)).toBe(result);
   });
 
+  test.each([
+    ['[url fakeUnique=fakeUnique]T[/url]', '<a href="T">T</a>'],
+    ['[url a=b hidden]T[/url]', '<a href="T">T</a>'],
+    ['[url=https://example.org/]T[/url]', '<a href="https://example.org/">T</a>'],
+  ])('renders %s', (input, expected) => {
+    expect(html(input, preset())).toBe(expected)
+  })
+
   test('[url]https://en.wikipedia.org[/url]', () => {
     const input = '[url]https://en.wikipedia.org[/url]';
     const result = '<a href="https://en.wikipedia.org">https://en.wikipedia.org</a>';
