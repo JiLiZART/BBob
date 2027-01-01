@@ -63,3 +63,19 @@ console.log(render(parse('[quote]Hello[/quote]'))) // <quote>Hello</quote>
 ```
 
 To translate BBCode such as `[quote]` into HTML such as `<blockquote>`, use `@bbob/html` with `@bbob/preset-html5`.
+
+## Normalize line endings
+
+The lexer emits a newline token for LF (`\n`). CR (`\r`) stays in the surrounding text, including the CR in a Windows CRLF pair. The `isEOL` helper also matches only LF.
+
+If your input mixes line endings, normalize it before parsing.
+
+```js
+import { parse } from '@bbob/parser'
+
+const source = 'A\r\nB\rC'
+const nodes = parse(source.replace(/\r\n?/g, '\n'))
+// ['A', '\n', 'B', '\n', 'C']
+```
+
+Tag offsets then refer to the normalized string. Keep the original line endings if you need offsets into the original input.
