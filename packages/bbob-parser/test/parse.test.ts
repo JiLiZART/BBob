@@ -1379,3 +1379,9 @@ sdfasdfasdf
     });
   });
 });
+
+test('only LF becomes a separate newline token', () => {
+  expect(parse('A\nB')).toEqual(['A', '\n', 'B']);
+  expect(parse('A\r\nB')).toEqual(['A\r', '\n', 'B']);
+  expect(parse('A\rB')).toEqual(['A\rB']);
+});
