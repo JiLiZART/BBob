@@ -235,7 +235,8 @@ function parse(input: string, opts: ParseOptions = {}) {
     } else if (type === TYPE_TAG) {
       const allowName = exactTagNames ? getValue(token.getName()) : token.getName().toLowerCase();
 
-      if (hasAllowList && !onlyAllowTags.has(allowName)) {
+      // [b/] is neither [b] nor [/b]. Never pass a trailing slash to a renderer.
+      if (allowName.endsWith("/") || (hasAllowList && !onlyAllowTags.has(allowName))) {
         // Keep the original spelling and attributes without changing the nesting stack.
         activeTagNodeFlush();
         content.push(input.slice(token.getStart(), token.getEnd()));
