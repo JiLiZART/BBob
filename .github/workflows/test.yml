@@ -40,6 +40,9 @@ jobs:
       - name: Run the type check
         run: pnpm run attw
 
+      - name: Check native ESM imports against built packages
+        run: node packages/bbob-preset-html5/test/esm.mjs
+
       - name: Run the coverage
         run: pnpm run cover
 
