@@ -112,12 +112,25 @@ function attrsToString<AttrValue = unknown>(values?: Record<string, AttrValue> |
   ).join(' ');
 }
 
+// [url=x] and [url x=x] both produce { x: "x" }. Keep the distinction
+// outside the attribute object without retaining discarded parse trees.
+const namedAttrs = new WeakSet<Record<string, unknown>>();
+
+function markNamedAttrs(attrs: Record<string, unknown>) {
+  namedAttrs.add(attrs);
+}
+
 /**
- * Gets value from
+ * Read shorthand such as [url=example.org]. Parsed named attributes never
+ * qualify. For plain objects, preserve the legacy last-key equality check.
  * @example
- * getUniqAttr({ 'foo': true, 'bar': bar' }) => 'bar'
+ * getUniqAttr({ foo: true, bar: 'bar' }) => 'bar'
  */
 function getUniqAttr<Value>(attrs?: Record<string, Value>) {
+  if (attrs && namedAttrs.has(attrs)) {
+    return null;
+  }
+
   return keysReduce(
       attrs || {},
       (res, key, obj) => (obj[key] === key ? obj[key] : null),
@@ -133,6 +146,7 @@ export {
   escapeAttrValue,
   getNodeLength,
   getUniqAttr,
+  markNamedAttrs,
   isTagNode,
   isStringNode,
   isEOL,

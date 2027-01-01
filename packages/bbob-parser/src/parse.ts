@@ -1,6 +1,6 @@
 import type { NodeContent, ParseOptions } from "@bbob/types";
 
-import { CLOSE_BRAKET, OPEN_BRAKET, TagNode, } from "@bbob/plugin-helper";
+import { CLOSE_BRAKET, OPEN_BRAKET, TagNode, markNamedAttrs } from "@bbob/plugin-helper";
 
 import { createLexer } from "./lexer.js";
 
@@ -197,6 +197,7 @@ function parse(input: string, opts: ParseOptions = {}) {
     const tokenValue = token.getValue();
 
     if (type === TYPE_ATTR_NAME) {
+      markNamedAttrs(activeTagNode.attrs);
       activeTagNodesAttrName = tokenValue;
 
       if (tokenValue) {
