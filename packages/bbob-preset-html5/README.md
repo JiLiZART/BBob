@@ -35,6 +35,14 @@ console.log(html('[list=1][*]One[*]Two[/list]', plugin))
 
 To display literal BBCode inside `[code]`, pass `{ contextFreeTags: ['code'] }` as the third argument to `html`.
 
+## Additional tags
+
+- `[left]`, `[center]` and `[right]` align a block of text.
+- `[ul]` and `[ol]` accept `[li]Item[/li]` or `[*]Item`. Use `[th]` for a table header cell.
+- `[quote=Ada]` includes an attribution. `[spoiler=Hint]` sets a summary.
+- `[pre]` preserves whitespace. `[code=js]` adds the class `language-js` to the preformatted block for use with a highlighter.
+- `[youtube]abcdef12345[/youtube]` links to the video. A link keeps the page from loading a third-party player on every view. To embed a player, override the handler with `extend` and validate the 11-character video ID before appending it to a fixed embed URL.
+
 ## Spoilers
 
 Write `[spoiler]text[/spoiler]` to hide content until the reader opens **Spoiler**.

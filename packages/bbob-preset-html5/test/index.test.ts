@@ -132,7 +132,7 @@ describe('@bbob/preset-html5', () => {
 
   test('[quote="author"]quoted text[/quote]', () => {
     const input = '[quote="author"]quoted text[/quote]';
-    const result = '<blockquote><p>quoted text</p></blockquote>';
+    const result = '<blockquote><cite>author</cite><p>quoted text</p></blockquote>';
 
     expect(parse(input)).toBe(result);
   });

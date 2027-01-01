@@ -27,6 +27,16 @@ const toStyleObject = (style: string) =>
 const presetReact = presetHTML5.extend<PresetTagsDefinition>((tags) => ({
   ...tags,
 
+  center: (...args) => ({ ...tags.center(...args), ...tagAttr({ textAlign: 'center' }) }),
+  left: (...args) => ({ ...tags.left(...args), ...tagAttr({ textAlign: 'left' }) }),
+  right: (...args) => ({ ...tags.right(...args), ...tagAttr({ textAlign: 'right' }) }),
+
+  code: (...args) => {
+    const node = tags.code(...args);
+    const className = node.attrs?.class;
+    return className ? { ...node, attrs: { className } } : node;
+  },
+
   img: (...args) => {
     const node = tags.img(...args);
     const { class: className, style, ...attrs } = (node.attrs || {}) as Record<string, unknown>;
