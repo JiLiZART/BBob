@@ -43,16 +43,18 @@ function tagToVueNode(
 ) {
   const { class: className, style, ...domProps } = node.attrs;
 
-  return createElement(
-    node.tag,
-    {
-      key: index,
-      class: className,
-      style,
-      ...domProps,
-    },
-      isContentEmpty(node.content) ? undefined : renderToVueNodes(createElement, node.content),
-  );
+  const props = { key: index, class: className, style, ...domProps };
+
+  if (isContentEmpty(node.content)) {
+    return createElement(node.tag, props);
+  }
+
+  const children = () => renderToVueNodes(createElement, node.content);
+  if (typeof node.tag === "string") {
+    return createElement(node.tag, props, children());
+  }
+
+  return createElement(node.tag, props, { default: children });
 }
 
 function renderToVueNodes(

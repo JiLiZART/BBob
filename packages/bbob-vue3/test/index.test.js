@@ -89,3 +89,25 @@ describe('@bbob/vue3', () => {
     });
   });
 })
+
+test('passes nested content to custom Vue components as a default slot', () => {
+  const Badge = {
+    setup(_, { slots }) {
+      return () => h('mark', slots.default());
+    },
+  };
+  const custom = preset.extend(tags => ({
+    ...tags,
+    badge: node => ({ tag: Badge, attrs: {}, content: node.content }),
+  }));
+  const warnHandler = jest.fn();
+  const { container } = render(Component, {
+    props: { plugins: [custom()] },
+    slots: { default: '[badge]Hello [b]world[/b][/badge]' },
+    global: { config: { warnHandler } },
+  });
+
+  expect(container.querySelector('mark').textContent).toBe('Hello world');
+  expect(container.querySelector('mark span').textContent).toBe('world');
+  expect(warnHandler).not.toHaveBeenCalled();
+});
