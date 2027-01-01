@@ -49,6 +49,7 @@ console.log(nodes[2].content.join('')) // [b]example[/b]
 - `caseFreeTags` normalizes tag names to lowercase.
 - A nonempty `onlyAllowTags` list leaves other tags as text.
 - `contextFreeTags` preserves BBCode inside the listed tags as literal text.
+- `enableEscapeTags: true` lets you escape delimiters in text and attribute values. For example, `[tip text="\[b\]"]` gives the literal value `[b]`. Double the backslashes in a JavaScript string literal.
 - `openTag` and `closeTag` change the delimiters, for example to `{` and `}`.
 
 ## Render the tree

@@ -129,6 +129,37 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
   let closeIdx = -1;
   let closeExhausted = false;
 
+  function isEscaped(index: number) {
+    let cursor = index;
+    while (cursor > 0 && buffer.charCodeAt(cursor - 1) === CODE_BACKSLASH) {
+      cursor--;
+    }
+    return (index - cursor) % 2 === 1;
+  }
+
+  function hasOpenTag(value: string, offset: number) {
+    let index = value.indexOf(openTag);
+    while (escapeTags && index !== -1 && isEscaped(offset + index)) {
+      index = value.indexOf(openTag, index + 1);
+    }
+    return index !== -1;
+  }
+
+  function attributeValue(value: string) {
+    if (!escapeTags || !value.includes(BACKSLASH)) {
+      return unq(value);
+    }
+
+    let result = '';
+    for (let i = 0; i < value.length; i++) {
+      if (value.charCodeAt(i) === CODE_BACKSLASH && isEscapableCode(value.charCodeAt(i + 1))) {
+        i++;
+      }
+      result += value[i];
+    }
+    return unq(result);
+  }
+
   function findCloseTag(from: number) {
     if (closeExhausted) {
       return -1;
@@ -136,6 +167,9 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
 
     if (closeIdx < from) {
       closeIdx = buffer.indexOf(closeTag, from);
+      while (escapeTags && closeIdx !== -1 && isEscaped(closeIdx)) {
+        closeIdx = buffer.indexOf(closeTag, closeIdx + 1);
+      }
       closeExhausted = closeIdx === -1;
     }
 
@@ -226,7 +260,7 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
         i++;
         col += i - start;
 
-        emitToken(TYPE_ATTR_VALUE, unq(value));
+        emitToken(TYPE_ATTR_VALUE, attributeValue(value));
 
         if (tagStr.charCodeAt(i - 1) === CODE_QUOTEMARK) {
           prevCol++;
@@ -249,7 +283,7 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
           col += i - start;
 
           if (isValue) {
-            emitToken(TYPE_ATTR_VALUE, unq(name));
+            emitToken(TYPE_ATTR_VALUE, attributeValue(name));
           } else {
             emitToken(TYPE_ATTR_NAME, name);
           }
@@ -311,7 +345,7 @@ export function createLexer(buffer: string, options: LexerOptions = {}): LexerTo
 
     if (
       substr.length === 0
-      || substr.indexOf(openTag) >= 0
+      || hasOpenTag(substr, pos)
       // Only pay for the space scan when whitespace is actually restricted.
       || (noSpaceInTags && substr.indexOf(SPACE) >= 0)
     ) {
