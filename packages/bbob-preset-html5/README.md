@@ -63,3 +63,27 @@ console.log(html('[b]Important[/b]', semantic()))
 The parser preserves unrecognized BBCode as text. The HTML renderer escapes text nodes by default. Extensions inherit both defaults and contribute their own handlers. Use `caseFreeTags: true` to match lowercase handlers regardless of input casing.
 
 An explicit `onlyAllowTags` replaces the preset list. Include only names with trusted handlers. An empty array restores unrestricted tag rendering, and `escapeHTML: false` permits raw HTML. Reserve these overrides for trusted input. The preset does not sanitize CSS.
+
+## Wrap a tag in another element
+
+Preset handlers run on a parent before its children. Returning a new `code` child from the `code` handler calls that handler again on every visit until the stack overflows. Give the child a different name and translate it on the next visit.
+
+```js
+import html from '@bbob/html'
+import presetHTML5 from '@bbob/preset-html5'
+
+const wrapped = presetHTML5.extend(tags => ({
+  ...tags,
+  code: node => ({
+    tag: 'pre',
+    attrs: {},
+    content: [{ tag: 'innerCode', attrs: {}, content: node.content }],
+  }),
+  innerCode: node => ({ tag: 'code', attrs: {}, content: node.content }),
+}))
+
+console.log(html('[code]a < b[/code]', wrapped(), { onlyAllowTags: ['code'] }))
+// <pre><code>a &lt; b</code></pre>
+```
+
+The allowlist applies to the source. It keeps `[innerCode]` private to the transformation. Add any other input tags you want to support.
