@@ -43,6 +43,9 @@ function tagToVueNode(
 ) {
   const { class: className, style, ...domProps } = node.attrs;
 
+  const children = () => renderToVueNodes(createElement, node.content);
+  const isElement = typeof node.tag === "string";
+
   return createElement(
     node.tag,
     {
@@ -51,7 +54,7 @@ function tagToVueNode(
       style,
       ...domProps,
     },
-      isContentEmpty(node.content) ? undefined : renderToVueNodes(createElement, node.content),
+    isContentEmpty(node.content) ? undefined : isElement ? children() : { default: children },
   );
 }
 
