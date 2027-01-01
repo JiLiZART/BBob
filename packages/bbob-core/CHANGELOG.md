@@ -1,5 +1,20 @@
 # Change Log
 
+## 4.6.0
+
+### Patch Changes
+
+- [`b91cb9c`](https://github.com/JiLiZART/BBob/commit/b91cb9ca77e7322ebd449bc5b892507689fe28a8) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Prevent unknown BBCode and raw HTML text from creating arbitrary HTML elements with the HTML5 preset. Presets can now supply a default tag list and request HTML text escaping. Explicit caller options take precedence. Update these packages together to apply both protections.
+
+- [#351](https://github.com/JiLiZART/BBob/pull/351) [`433ace3`](https://github.com/JiLiZART/BBob/commit/433ace3d746ed389bc2612126126e38dc43f0e58) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Expand the package README with installation steps, usage examples, and guidance on common options.
+
+- [`58f6104`](https://github.com/JiLiZART/BBob/commit/58f61040bac56f679c210d9faac4bcf6c1d0cef5) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Keep unsupported BBCode as text in Vue 2 and Vue 3 with the Vue preset, even when callers pass an empty or broader `onlyAllowTags` list. Use `presetVue.extend()` to register custom tags. Update the renderer, preset and core together.
+
+- Updated dependencies [[`b91cb9c`](https://github.com/JiLiZART/BBob/commit/b91cb9ca77e7322ebd449bc5b892507689fe28a8), [`ecae257`](https://github.com/JiLiZART/BBob/commit/ecae25730d19fbcd3e456fd38d0f197c125999db), [`1320562`](https://github.com/JiLiZART/BBob/commit/1320562b5881d7a2ea4c571374ed4c3a16054e1a), [`640aad6`](https://github.com/JiLiZART/BBob/commit/640aad6f211d9fc008d1c57d9acd37f0514710f7), [`d3f00a1`](https://github.com/JiLiZART/BBob/commit/d3f00a18739be6aa576580d88c5700d5b49f9c29), [`433ace3`](https://github.com/JiLiZART/BBob/commit/433ace3d746ed389bc2612126126e38dc43f0e58), [`748de4c`](https://github.com/JiLiZART/BBob/commit/748de4cad2d9cb2042a697065c07864f85220637), [`60ccbbf`](https://github.com/JiLiZART/BBob/commit/60ccbbf862269fcf64bf3a2a2e483ef59a0463c0), [`58f6104`](https://github.com/JiLiZART/BBob/commit/58f61040bac56f679c210d9faac4bcf6c1d0cef5)]:
+  - @bbob/types@4.6.0
+  - @bbob/parser@4.6.0
+  - @bbob/plugin-helper@4.6.0
+
 ## 4.5.0
 
 ### Patch Changes

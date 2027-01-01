@@ -1,5 +1,16 @@
 # Change Log
 
+## 4.6.0
+
+### Patch Changes
+
+- [#359](https://github.com/JiLiZART/BBob/pull/359) [`1320562`](https://github.com/JiLiZART/BBob/commit/1320562b5881d7a2ea4c571374ed4c3a16054e1a) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Mark parsed named attributes so getUniqAttr ignores matching key/value pairs and trailing flags.
+
+- [#351](https://github.com/JiLiZART/BBob/pull/351) [`433ace3`](https://github.com/JiLiZART/BBob/commit/433ace3d746ed389bc2612126126e38dc43f0e58) Thanks [@JiLiZART](https://github.com/JiLiZART)! - Expand the package README with installation steps, usage examples, and guidance on common options.
+
+- Updated dependencies [[`b91cb9c`](https://github.com/JiLiZART/BBob/commit/b91cb9ca77e7322ebd449bc5b892507689fe28a8), [`433ace3`](https://github.com/JiLiZART/BBob/commit/433ace3d746ed389bc2612126126e38dc43f0e58), [`58f6104`](https://github.com/JiLiZART/BBob/commit/58f61040bac56f679c210d9faac4bcf6c1d0cef5)]:
+  - @bbob/types@4.6.0
+
 ## 4.5.0
 
 ### Patch Changes
