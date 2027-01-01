@@ -29,6 +29,8 @@ console.log(html('[list=1][*]One[*]Two[/list]', plugin))
 | `[b]Bold[/b]`, `[i]Italic[/i]`, `[u]Underline[/u]`, `[s]Strike[/s]` | Styled spans |
 | `[color=red]Alert[/color]`, `[size=15]Large[/size]` | Red text and text sized to `1.5em` |
 | `[style color=red size=20px]Alert[/style]` | A span with both styles |
+| `[img=30]map.png[/img]` | A 30-pixel-wide image with automatic height |
+| `[img=300x200]map.png[/img]` | An image 300 pixels wide and 200 pixels high |
 | `[img alt="Map"]map.png[/img]` | An image with alternative text |
 | `[list][*]Tea[*]Coffee[/list]` | An unordered list |
 | `[code]let x = 1[/code]` | A `<pre>` block |

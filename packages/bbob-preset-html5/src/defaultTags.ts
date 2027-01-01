@@ -135,6 +135,16 @@ export const defaultTags = (function createTags() {
         attrs[name] = source[name];
       });
 
+      const size = getUniqAttr(source);
+      const dimensions = typeof size === "string" && /^([1-9]\d*)(?:x([1-9]\d*))?$/i.exec(size);
+
+      if (dimensions) {
+        attrs.width ??= dimensions[1];
+        if (dimensions[2]) {
+          attrs.height ??= dimensions[2];
+        }
+      }
+
       attrs.src = render(node.content);
 
       return toNode("img", attrs, null);
