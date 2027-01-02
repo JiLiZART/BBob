@@ -349,6 +349,33 @@ describe('lexer', () => {
     expect(tokens).toBeMatchOutput(output);
   });
 
+  test('tag with several escaped quotemarks in param', () => {
+    const input = `[url text="a \\"b\\" and \\"c\\" d"]Text[/url]`;
+    const tokens = tokenize(input);
+    const output = [
+      [TYPE.TAG, 'url', 0, 0, 0, 32],
+      [TYPE.ATTR_NAME, 'text', 5, 0],
+      [TYPE.ATTR_VALUE, 'a "b" and "c" d', 10, 0],
+      [TYPE.WORD, 'Text', 32, 0],
+      [TYPE.TAG, '/url', 36, 0, 36, 42],
+    ];
+
+    expect(tokens).toBeMatchOutput(output);
+  });
+
+  test('single attribute with several escaped quotemarks', () => {
+    const input = `[quote="a \\"b\\" c"]Text[/quote]`;
+    const tokens = tokenize(input);
+    const output = [
+      [TYPE.TAG, 'quote', 0, 0, 0, 19],
+      [TYPE.ATTR_VALUE, 'a "b" c', 7, 0],
+      [TYPE.WORD, 'Text', 19, 0],
+      [TYPE.TAG, '/quote', 23, 0, 23, 31],
+    ];
+
+    expect(tokens).toBeMatchOutput(output);
+  });
+
   test('tag param without quotemarks', () => {
     const input = '[style color=#ff0000]Text[/style]';
     const tokens = tokenize(input);
