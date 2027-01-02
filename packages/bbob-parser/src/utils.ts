@@ -178,10 +178,10 @@ export const trimChar = (str: string, charToRemove: string) => {
 const ESCAPED_QUOTE = BACKSLASH + QUOTEMARK;
 
 /**
- * Unquotes \" to "
+ * Unquotes every \" to "
  */
 export const unquote = (str: string) => (
   // The vast majority of attribute values contain no escaped quote at all;
-  // indexOf is far cheaper than entering replace().
-  str.indexOf(ESCAPED_QUOTE) === -1 ? str : str.replace(ESCAPED_QUOTE, QUOTEMARK)
+  // indexOf is far cheaper than splitting the string.
+  str.indexOf(ESCAPED_QUOTE) === -1 ? str : str.split(ESCAPED_QUOTE).join(QUOTEMARK)
 );
