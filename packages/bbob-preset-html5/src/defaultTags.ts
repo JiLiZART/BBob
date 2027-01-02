@@ -69,7 +69,8 @@ export const toListNodes = (content?: TagNodeTree) => {
         return acc
       }
 
-      if (!isTagNode(listItem)) {
+      // the parser sets 'end' only on closed tags, [hr] never holds content
+      if (!isTagNode(listItem) || listItem.end || TagNode.isOf(listItem, "hr")) {
         acc.push(node);
         return acc
       }

@@ -238,6 +238,27 @@ describe('@bbob/preset-html5', () => {
     expect(parse(input)).toBe(result);
   });
 
+  test.each([
+    ['[list][b]Title[/b] text[*]one[/list]', '<ul><span style="font-weight: bold;">Title</span> text<li>one</li></ul>'],
+    ['[list][img]a.png[/img] text[/list]', '<ul><img src="a.png"/> text</ul>'],
+    ['[list][hr]text[/list]', '<ul><hr/>text</ul>'],
+    ['[list][list][*]a[/list] text[/list]', '<ul><ul><li>a</li></ul> text</ul>'],
+    ['[ul][li]A[/li][li]B[/li][/ul]', '<ul><li>A</li><li>B</li></ul>'],
+    ['[ol]\n[li]A[/li]\n[li]B[/li]\n[/ol]', '<ol>\n<li>A</li>\n<li>B</li>\n</ol>'],
+  ])('keeps content after a closed tag out of that tag: %j', (input, result) => {
+    expect(parse(input)).toBe(result);
+  });
+
+  test.each([
+    ['[list][*]a [b]c[/b] d[*]e[/list]', '<ul><li>a <span style="font-weight: bold;">c</span> d</li><li>e</li></ul>'],
+    ['[list][li]A[/list]', '<ul><li>A</li></ul>'],
+    ['[list][li]A[*]B[/list]', '<ul><li>A</li><li>B</li></ul>'],
+    ['[list][li]A [b]c[/b] d[/list]', '<ul><li>A <span style="font-weight: bold;">c</span> d</li></ul>'],
+    ['[list][b]A[/list]', '<ul><span style="font-weight: bold;">A</span></ul>'],
+  ])('keeps content in an item or tag that is still open: %j', (input, result) => {
+    expect(parse(input)).toBe(result);
+  });
+
   test('[list=1][/list]', () => {
     const input = `[list=1][/list]`;
     const result = `<ol type="1"></ol>`;
